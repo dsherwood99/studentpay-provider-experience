@@ -67,6 +67,19 @@ export function configuredNzHostedTenantSlug(): string | null {
   return null;
 }
 
+export const ACADEMY_NZ_DEMO_TENANT = "academy-australia-nz";
+export const ACADEMY_NZ_DEMO_PROVIDER_CODE = "ACADEMYAU_NZ_DEMO";
+
+export function isAcademyNzDemoDeployment(): boolean {
+  return (
+    configuredNzHostedTenantSlug() === ACADEMY_NZ_DEMO_TENANT &&
+    getHostedProductMode() === "nz_enrolment" &&
+    getStudentpayEnv() === "sandbox" &&
+    process.env.NZ_STUDENTPAY_API_BASE_URL?.trim().replace(/\/$/, "") ===
+      NZ_SANDBOX_API_BASE_URL
+  );
+}
+
 export function isProductionAppEnv(): boolean {
   return getStudentpayEnv() === "production";
 }
