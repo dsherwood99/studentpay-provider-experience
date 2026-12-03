@@ -218,6 +218,21 @@ does not charge a deposit.
 
 ---
 
+## Academy Australia NZ demo
+
+Use a dedicated hosted checkout deployment with `HOSTED_PRODUCT_MODE=nz_enrolment`,
+`NZ_HOSTED_TENANT_SLUG=academy-australia-nz`, `STUDENTPAY_ENV=sandbox` and
+`NZ_STUDENTPAY_API_BASE_URL=https://sandbox-api.studentpay.co.nz`.
+Set a dedicated `NZ_ENROLMENT_SESSION_SECRET` and a server-side
+`PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO` issued for the sandbox provider.
+
+The NZ sandbox catalogue must return provider code `ACADEMYAU_NZ_DEMO`,
+Academy Australia branding and support details, an active test course (suggested
+slug `makeup-artistry-demo`), and its active sandbox provider-student agreement.
+Use the sandbox payment processor. After completing a test enrolment and checking
+its provider attribution, set `ACADEMY_NZ_DEMO_URL` on the Academy site to the
+full checkout URL to make **NZ enrolment demo** available in its navigation.
+
 ## OLI first tenant (sandbox)
 
 | Field | Value |

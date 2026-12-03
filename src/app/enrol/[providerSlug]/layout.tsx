@@ -1,6 +1,6 @@
 import { ProviderNativeFooter } from "@/components/nz-enrolment/ProviderNativeFooter";
 import { NzReviewBanner } from "@/components/nz-enrolment/ReviewBanner";
-import { isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
+import { ACADEMY_NZ_DEMO_TENANT, isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
 import { isNzHostedReviewMode } from "@/lib/nz-enrolment/review-mode";
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata } from "next";
@@ -23,6 +23,9 @@ export async function generateMetadata({
   const tenant = getNzTenantBySlug(providerSlug);
   if (!tenant) {
     return {};
+  }
+  if (tenant.slug === ACADEMY_NZ_DEMO_TENANT) {
+    return { robots: { index: false, follow: false } };
   }
   const favicon = tenantFaviconPath(toPublicTenant(tenant));
   if (!favicon) {
@@ -72,6 +75,11 @@ export default async function NzEnrolProviderLayout({
         style={tenantCssVars(publicTenant) as CSSProperties}
       >
       {reviewBanner}
+      {tenant.slug === ACADEMY_NZ_DEMO_TENANT ? (
+        <aside className="page-shell" aria-label="Sandbox notice">
+          StudentPay NZ sandbox demo. Use test student and bank details only.
+        </aside>
+      ) : null}
       <div className={styles.main}>{children}</div>
       <ProviderNativeFooter tenant={publicTenant} />
     </div>

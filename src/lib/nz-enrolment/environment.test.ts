@@ -66,6 +66,23 @@ describe("NZ hosted product and environment isolation", () => {
     assert.ok(getNzTenantBySlug("fixture-institute"));
   });
 
+  it("only exposes the Academy NZ demo on its dedicated NZ sandbox deployment", () => {
+    const slug = "academy-australia-nz";
+    process.env.HOSTED_PRODUCT_MODE = "nz_enrolment";
+    process.env.STUDENTPAY_ENV = "sandbox";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://sandbox-api.studentpay.co.nz";
+
+    assert.equal(getNzTenantBySlug(slug), undefined);
+    process.env.NZ_HOSTED_TENANT_SLUG = slug;
+    assert.equal(getNzTenantBySlug(slug)?.providerCode, "ACADEMYAU_NZ_DEMO");
+    assert.equal(getNzTenantBySlug("bela-nz"), undefined);
+
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    assert.equal(getNzTenantBySlug(slug), undefined);
+    process.env.STUDENTPAY_ENV = "production";
+    assert.equal(getNzTenantBySlug(slug), undefined);
+  });
+
   it("A2. sandbox Preview may target the NZ API Preview host", () => {
     process.env.HOSTED_PRODUCT_MODE = "nz_enrolment";
     process.env.STUDENTPAY_ENV = "sandbox";

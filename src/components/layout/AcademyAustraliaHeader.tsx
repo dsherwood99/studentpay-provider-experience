@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 export function AcademyAustraliaHeader() {
+  const nzDemoUrl = process.env.ACADEMY_NZ_DEMO_URL?.trim();
+
   return (
     <header className="platform-header">
       <div className="page-shell platform-header__inner">
@@ -25,6 +27,11 @@ export function AcademyAustraliaHeader() {
           <Link href="/providers/academy-australia/courses/au-payment-plans">
             AU payment plans
           </Link>
+          {nzDemoUrl?.startsWith("https://") && URL.canParse(nzDemoUrl) ? (
+            <a href={nzDemoUrl}>
+              NZ enrolment demo
+            </a>
+          ) : null}
           <Link href="/#payment-options">Payment options</Link>
           <Link
             href="/providers/academy-australia/courses/criminal-psychology/enrol"
