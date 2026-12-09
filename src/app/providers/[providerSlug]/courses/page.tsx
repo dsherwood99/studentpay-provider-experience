@@ -52,6 +52,9 @@ export default async function CourseCataloguePage({
   const courseCount = catalogueMode
     ? catalogueCourses.length
     : legacyCourses.length;
+  const nzDemoUrl = provider.slug === "academy-australia"
+    ? process.env.ACADEMY_NZ_DEMO_URL?.trim()
+    : undefined;
 
   return (
     <div className="course-catalogue-page">
@@ -124,6 +127,28 @@ export default async function CourseCataloguePage({
           </div>
         </div>
       </section>
+
+      {nzDemoUrl?.startsWith("https://") && URL.canParse(nzDemoUrl) ? (
+        <section className="course-catalogue-content" aria-labelledby="nz-demo-courses">
+          <div className="page-shell">
+            <h2 id="nz-demo-courses">New Zealand demo courses</h2>
+            <div className="course-grid">
+              <article className="course-card">
+                <div className="course-card__body">
+                  <h3>Makeup Artistry Demo</h3>
+                  <p className="course-card__description">
+                    Try the New Zealand StudentPay enrolment and payment plan checkout.
+                    Vercel sign-in is required.
+                  </p>
+                  <a href={nzDemoUrl} className="course-card__link">
+                    Open NZ demo checkout <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
