@@ -1,6 +1,10 @@
 import { ProviderNativeFooter } from "@/components/nz-enrolment/ProviderNativeFooter";
 import { NzReviewBanner } from "@/components/nz-enrolment/ReviewBanner";
-import { ACADEMY_NZ_DEMO_TENANT, isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
+import {
+  ACADEMY_NZ_DEMO_TENANT,
+  isAcademyHostedNzCheckout,
+  isNzEnrolmentProductAvailable,
+} from "@/lib/nz-enrolment/environment";
 import { isNzHostedReviewMode } from "@/lib/nz-enrolment/review-mode";
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata } from "next";
@@ -17,6 +21,9 @@ export async function generateMetadata({
   params,
 }: LayoutProps): Promise<Metadata> {
   const { providerSlug } = await params;
+  if (isAcademyHostedNzCheckout(providerSlug)) {
+    return { robots: { index: false, follow: false } };
+  }
   if (!isNzEnrolmentProductAvailable()) {
     return {};
   }

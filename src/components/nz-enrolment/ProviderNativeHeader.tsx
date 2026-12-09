@@ -9,6 +9,7 @@ import {
   safePublicAssetPath,
   usesSiteHeader,
 } from "@/lib/nz-enrolment/presentation";
+import { getHostedProductMode } from "@/lib/nz-enrolment/environment";
 import type { NzHeaderSocialNetwork, NzPublicCourse, NzPublicTenant } from "@/lib/nz-enrolment/types";
 import styles from "./provider-chrome.module.css";
 
@@ -18,6 +19,9 @@ type Props = {
 };
 
 export function ProviderNativeHeader({ tenant, course }: Props) {
+  if (getHostedProductMode() === "academy") {
+    return null;
+  }
   if (usesSiteHeader(tenant)) {
     return <SiteHeader tenant={tenant} course={course} />;
   }

@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import {
   GENERIC_MAX_RECURRING_INSTALMENTS,
   getHostedProductMode,
+  academyNzDemoConfigured,
+  isNzCheckoutRouteEnabled,
   isNzEnrolmentProductAvailable,
   requireNzEnrolmentSessionSecret,
   resolveNzApiBaseUrl,
@@ -23,6 +25,7 @@ const managed = [
   "STUDENTPAY_PROVIDER_CODE",
   "ACADEMY_PROVIDER_CODE",
   "PROVIDER_API_KEY_OLI_NZ",
+  "PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO",
   "E13_INTERNAL_CANARY_HOSTED_ENABLED",
   "NZ_HOSTED_TENANT_SLUG",
   "VERCEL_PROJECT_PRODUCTION_URL",
@@ -90,6 +93,28 @@ describe("NZ hosted product and environment isolation", () => {
     process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
     process.env.NZ_HOSTED_TENANT_SLUG = "academy-australia-nz";
     assert.equal(getNzTenantBySlug("academy-australia-nz"), undefined);
+    assert.equal(academyNzDemoConfigured(), false);
+    assert.equal(isNzEnrolmentProductAvailable(), false);
+  });
+
+  it("exposes only the Academy NZ demo on the Academy host when the NZ service is configured", () => {
+    process.env.HOSTED_PRODUCT_MODE = "academy";
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO = "academy-nz-demo-key";
+    process.env.NZ_ENROLMENT_SESSION_SECRET = "academy-nz-session-secret";
+
+    assert.equal(isNzEnrolmentProductAvailable(), false);
+    assert.equal(academyNzDemoConfigured(), true);
+    assert.equal(isNzCheckoutRouteEnabled("academy-australia-nz"), true);
+    assert.equal(isNzCheckoutRouteEnabled("oli"), false);
+    assert.equal(isNzCheckoutRouteEnabled("bela-nz"), false);
+    assert.equal(
+      getNzTenantBySlug("academy-australia-nz")?.providerCode,
+      "ACADEMYAU_NZ_DEMO",
+    );
+    assert.equal(getNzTenantBySlug("bela-nz"), undefined);
+    assert.equal(resolveNzApiBaseUrl().url, "https://api.studentpay.co.nz");
   });
 
   it("binds the dedicated Academy NZ Vercel project without matching the AU demo host", () => {

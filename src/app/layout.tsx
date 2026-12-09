@@ -116,7 +116,7 @@ export default function RootLayout({
   const nzEnrolment = isNzEnrolmentProductAvailable();
   const bodyClassName =
     brand === "academy-australia"
-      ? `${plusJakarta.variable} ${caveat.variable} platform--academy-australia`
+      ? `${plusJakarta.variable} ${caveat.variable} ${montserrat.variable} ${dmSans.variable} platform--academy-australia`
       : brand === "bela-beauty-college"
         ? `${poppins.variable} ${inter.variable} platform--bela-beauty-college`
         : nzEnrolment

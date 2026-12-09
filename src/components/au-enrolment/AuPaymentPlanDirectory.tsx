@@ -36,9 +36,8 @@ export function AuPaymentPlanDirectory({
             <h1>Review Australian weekly payment plans.</h1>
 
             <p>
-              Bridal Freelancer Bundle is an Academy Australia course. The
-              weekly terms are approved. Enrolment stays held until the Academy
-              agreement and the remaining production gates are approved.
+              Bridal Freelancer Bundle is the Australian payment plan. This
+              demonstration does not create an enrolment.
             </p>
           </div>
 

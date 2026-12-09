@@ -85,7 +85,52 @@ export function configuredNzHostedTenantSlug(): string | null {
 export const ACADEMY_NZ_DEMO_TENANT = "academy-australia-nz";
 export const ACADEMY_NZ_DEMO_PROVIDER_CODE = "ACADEMYAU_NZ_DEMO";
 
+/**
+ * Australian Academy host, with the New Zealand production enrolment service
+ * configured. This does not turn the rest of the NZ catalogue on.
+ */
+export function academyNzDemoConfigured(): boolean {
+  if (getHostedProductMode() !== "academy") {
+    return false;
+  }
+  if (getStudentpayEnv() !== "production") {
+    return false;
+  }
+  const api =
+    process.env.NZ_STUDENTPAY_API_BASE_URL?.trim().replace(/\/$/, "") || "";
+  if (api !== NZ_PRODUCTION_API_BASE_URL) {
+    return false;
+  }
+  if (!process.env.PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO?.trim()) {
+    return false;
+  }
+  const secret =
+    process.env.NZ_ENROLMENT_SESSION_SECRET?.trim() ||
+    process.env.ENROLMENT_CHECKOUT_SESSION_SECRET?.trim() ||
+    "";
+  return secret.length >= 16;
+}
+
+export function isAcademyHostedNzCheckout(providerSlug: string): boolean {
+  return (
+    getHostedProductMode() === "academy" &&
+    providerSlug === ACADEMY_NZ_DEMO_TENANT
+  );
+}
+
+export function isNzCheckoutRouteEnabled(providerSlug: string): boolean {
+  if (isNzEnrolmentProductAvailable()) {
+    return true;
+  }
+  return (
+    academyNzDemoConfigured() && providerSlug === ACADEMY_NZ_DEMO_TENANT
+  );
+}
+
 export function isAcademyNzDemoDeployment(): boolean {
+  if (academyNzDemoConfigured()) {
+    return true;
+  }
   return (
     configuredNzHostedTenantSlug() === ACADEMY_NZ_DEMO_TENANT &&
     getHostedProductMode() === "nz_enrolment" &&
@@ -177,7 +222,7 @@ export function resolveNzApiBaseUrl(): {
   url?: string;
   error?: NzEnvErrorCode;
 } {
-  if (!isNzEnrolmentProductAvailable()) {
+  if (!isNzEnrolmentProductAvailable() && !academyNzDemoConfigured()) {
     return { error: "NZ_HOSTED_PRODUCT_DISABLED" };
   }
 

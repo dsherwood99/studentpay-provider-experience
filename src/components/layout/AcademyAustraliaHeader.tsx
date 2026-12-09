@@ -1,9 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import {
+  ACADEMY_AU_PLAN_PATH,
+  ACADEMY_COURSES_PATH,
+  ACADEMY_NZ_CHECKOUT_PATH,
+} from "@/lib/academy-markets";
 
 export function AcademyAustraliaHeader() {
-  const nzDemoUrl = process.env.ACADEMY_NZ_DEMO_URL?.trim();
-
   return (
     <header className="platform-header">
       <div className="page-shell platform-header__inner">
@@ -23,26 +26,20 @@ export function AcademyAustraliaHeader() {
         </Link>
 
         <nav className="platform-nav" aria-label="Main navigation">
-          <Link href="/providers/academy-australia/courses">Courses</Link>
-          <Link href="/providers/academy-australia/courses/au-payment-plans">
-            AU payment plans
+          <Link href={ACADEMY_COURSES_PATH}>Courses</Link>
+          <Link href={ACADEMY_AU_PLAN_PATH} className="platform-nav__enrol">
+            Australia
           </Link>
-          {nzDemoUrl?.startsWith("https://") && URL.canParse(nzDemoUrl) ? (
-            <a href={nzDemoUrl}>
-              NZ enrolment demo
-            </a>
-          ) : null}
-          <Link href="/#payment-options">Payment options</Link>
-          <Link
-            href="/providers/academy-australia/courses/criminal-psychology/enrol"
-            className="platform-nav__enrol"
-          >
-            Enrol now
+          <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="platform-nav__enrol">
+            New Zealand
           </Link>
         </nav>
 
-        <a href="tel:1300000000" className="platform-header__phone">
-          1300 000 000
+        <a
+          href="mailto:enrolments@academyaustralia.com"
+          className="platform-header__phone"
+        >
+          enrolments@academyaustralia.com
         </a>
       </div>
     </header>
