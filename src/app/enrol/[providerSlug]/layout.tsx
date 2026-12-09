@@ -76,8 +76,9 @@ export default async function NzEnrolProviderLayout({
       >
       {reviewBanner}
       {tenant.slug === ACADEMY_NZ_DEMO_TENANT ? (
-        <aside className="page-shell" aria-label="Sandbox notice">
-          StudentPay NZ sandbox demo. Use test student and bank details only.
+        <aside className="page-shell" aria-label="Production demo notice">
+          StudentPay NZ production demo. Do not complete enrolment, set up a
+          mandate, or make a payment unless instructed.
         </aside>
       ) : null}
       <div className={styles.main}>{children}</div>

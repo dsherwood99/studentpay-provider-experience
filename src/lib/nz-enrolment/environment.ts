@@ -39,13 +39,10 @@ export function getStudentpayEnv(): StudentpayEnv | null {
  * When set, only this tenant slug is visible on the deployment.
  */
 const BELA_HOSTED_PROJECT_HOST = "studentpay-nz-bela-enrolment";
+const ACADEMY_NZ_HOSTED_PROJECT_HOST = "studentpay-academy-nz-enrolment";
 
-/**
- * True on the dedicated Bela NZ Vercel project. Preview deployments often
- * expose the project name on VERCEL_URL while the production domain is custom.
- */
-export function isBelaHostedProjectDeployment(): boolean {
-  const signal = [
+function hostedProjectSignal(): string {
+  return [
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
     process.env.VERCEL_URL,
     process.env.VERCEL_BRANCH_URL,
@@ -53,7 +50,22 @@ export function isBelaHostedProjectDeployment(): boolean {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-  return signal.includes(BELA_HOSTED_PROJECT_HOST);
+}
+
+/**
+ * True on the dedicated Bela NZ Vercel project. Preview deployments often
+ * expose the project name on VERCEL_URL while the production domain is custom.
+ */
+export function isBelaHostedProjectDeployment(): boolean {
+  return hostedProjectSignal().includes(BELA_HOSTED_PROJECT_HOST);
+}
+
+/**
+ * True on the dedicated Academy Australia NZ Vercel project. Must not match
+ * the Australian Academy demo project (`studentpay-academy-australia-demo`).
+ */
+export function isAcademyNzHostedProjectDeployment(): boolean {
+  return hostedProjectSignal().includes(ACADEMY_NZ_HOSTED_PROJECT_HOST);
 }
 
 export function configuredNzHostedTenantSlug(): string | null {
@@ -63,6 +75,9 @@ export function configuredNzHostedTenantSlug(): string | null {
   }
   if (isBelaHostedProjectDeployment()) {
     return "bela-nz";
+  }
+  if (isAcademyNzHostedProjectDeployment()) {
+    return "academy-australia-nz";
   }
   return null;
 }
@@ -74,9 +89,9 @@ export function isAcademyNzDemoDeployment(): boolean {
   return (
     configuredNzHostedTenantSlug() === ACADEMY_NZ_DEMO_TENANT &&
     getHostedProductMode() === "nz_enrolment" &&
-    getStudentpayEnv() === "sandbox" &&
+    getStudentpayEnv() === "production" &&
     process.env.NZ_STUDENTPAY_API_BASE_URL?.trim().replace(/\/$/, "") ===
-      NZ_SANDBOX_API_BASE_URL
+      NZ_PRODUCTION_API_BASE_URL
   );
 }
 
@@ -131,6 +146,14 @@ export function getHostedProductMode(): HostedProductMode {
     !configured &&
     process.env.VERCEL_ENV === "preview" &&
     isBelaHostedProjectDeployment() &&
+    !configuredDeploymentProviderCode()
+  ) {
+    return "nz_enrolment";
+  }
+
+  if (
+    !configured &&
+    isAcademyNzHostedProjectDeployment() &&
     !configuredDeploymentProviderCode()
   ) {
     return "nz_enrolment";

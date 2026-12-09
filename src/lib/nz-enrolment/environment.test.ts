@@ -66,21 +66,45 @@ describe("NZ hosted product and environment isolation", () => {
     assert.ok(getNzTenantBySlug("fixture-institute"));
   });
 
-  it("only exposes the Academy NZ demo on its dedicated NZ sandbox deployment", () => {
+  it("only exposes the Academy NZ demo on its dedicated NZ production deployment", () => {
     const slug = "academy-australia-nz";
     process.env.HOSTED_PRODUCT_MODE = "nz_enrolment";
-    process.env.STUDENTPAY_ENV = "sandbox";
-    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://sandbox-api.studentpay.co.nz";
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
 
     assert.equal(getNzTenantBySlug(slug), undefined);
     process.env.NZ_HOSTED_TENANT_SLUG = slug;
     assert.equal(getNzTenantBySlug(slug)?.providerCode, "ACADEMYAU_NZ_DEMO");
     assert.equal(getNzTenantBySlug("bela-nz"), undefined);
 
-    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://sandbox-api.studentpay.co.nz";
     assert.equal(getNzTenantBySlug(slug), undefined);
+    process.env.STUDENTPAY_ENV = "sandbox";
+    assert.equal(getNzTenantBySlug(slug), undefined);
+  });
+
+  it("does not expose the Academy NZ demo on the Australian Academy deployment", () => {
+    process.env.HOSTED_PRODUCT_MODE = "academy";
     process.env.STUDENTPAY_ENV = "production";
-    assert.equal(getNzTenantBySlug(slug), undefined);
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.NZ_HOSTED_TENANT_SLUG = "academy-australia-nz";
+    assert.equal(getNzTenantBySlug("academy-australia-nz"), undefined);
+  });
+
+  it("binds the dedicated Academy NZ Vercel project without matching the AU demo host", () => {
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.VERCEL_URL = "studentpay-academy-nz-enrolment.vercel.app";
+
+    assert.equal(getHostedProductMode(), "nz_enrolment");
+    assert.equal(
+      getNzTenantBySlug("academy-australia-nz")?.providerCode,
+      "ACADEMYAU_NZ_DEMO",
+    );
+    assert.equal(getNzTenantBySlug("bela-nz"), undefined);
+
+    process.env.VERCEL_URL = "studentpay-academy-australia-demo.vercel.app";
+    assert.equal(getNzTenantBySlug("academy-australia-nz"), undefined);
   });
 
   it("A2. sandbox Preview may target the NZ API Preview host", () => {
