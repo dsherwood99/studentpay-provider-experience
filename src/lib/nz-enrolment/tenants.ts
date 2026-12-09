@@ -291,6 +291,7 @@ export const NZ_TENANTS: readonly NzTenant[] = [
     displayName: "Academy Australia",
     legalName: "Academy Australia (NZ production demo)",
     supportEmail: "partners@studentpay.co.nz",
+    supportPhone: "1300 000 000",
     privacyUrl: "https://studentpay.co.nz/privacy",
     termsUrl: "",
     websiteUrl: "https://www.academyaustralia.com",

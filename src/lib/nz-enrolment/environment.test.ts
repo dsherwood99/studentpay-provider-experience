@@ -75,6 +75,7 @@ describe("NZ hosted product and environment isolation", () => {
     assert.equal(getNzTenantBySlug(slug), undefined);
     process.env.NZ_HOSTED_TENANT_SLUG = slug;
     assert.equal(getNzTenantBySlug(slug)?.providerCode, "ACADEMYAU_NZ_DEMO");
+    assert.equal(getNzTenantBySlug(slug)?.supportPhone, "1300 000 000");
     assert.equal(getNzTenantBySlug("bela-nz"), undefined);
 
     process.env.NZ_STUDENTPAY_API_BASE_URL = "https://sandbox-api.studentpay.co.nz";
