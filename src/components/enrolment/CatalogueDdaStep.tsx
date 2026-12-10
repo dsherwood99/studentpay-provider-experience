@@ -38,12 +38,13 @@ export function CatalogueDdaStep({
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authorised, setAuthorised] = useState(false);
 
-  const ready = isCatalogueDdaReady(dda);
+  const ready = authorised || isCatalogueDdaReady(dda);
 
   async function loadStatus() {
     const response = await fetch(
-      `/api/studentpay/catalogue-dda?providerSlug=${encodeURIComponent(provider.slug)}&courseSlug=${encodeURIComponent(course.slug)}&checkout_id=${encodeURIComponent(checkout.checkout_id)}`,
+      `/api/studentpay/catalogue-dda?providerSlug=${encodeURIComponent(provider.slug)}&courseSlug=${encodeURIComponent(course.slug)}&checkout_id=${encodeURIComponent(checkout.checkout_id)}&checkout_token=${encodeURIComponent(checkout.checkout_token)}`,
       { cache: "no-store" }
     );
     const body = (await response.json()) as {
@@ -55,7 +56,10 @@ export function CatalogueDdaStep({
     if (!response.ok || body.success === false) {
       throw new Error(body.error?.message || "Unable to verify direct debit status.");
     }
-    return body.direct_debit || null;
+    return {
+      ready: body.ready === true,
+      direct_debit: body.direct_debit || null,
+    };
   }
 
   async function startSetup() {
@@ -69,6 +73,7 @@ export function CatalogueDdaStep({
           providerSlug: provider.slug,
           courseSlug: course.slug,
           checkout_id: checkout.checkout_id,
+          checkout_token: checkout.checkout_token,
           provider_student_agreement_accepted:
             accepted.provider_student_agreement_accepted,
           payment_plan_agreement_accepted:
@@ -90,7 +95,8 @@ export function CatalogueDdaStep({
         throw new Error(body.error?.message || "Unable to start direct debit setup.");
       }
       setDda(body.direct_debit || null);
-      if (isCatalogueDdaReady(body.direct_debit) || body.ready) {
+      if (body.ready === true || isCatalogueDdaReady(body.direct_debit)) {
+        setAuthorised(true);
         return;
       }
       if (!body.setup_url) {
@@ -112,8 +118,9 @@ export function CatalogueDdaStep({
     try {
       for (let attempt = 0; attempt < 12; attempt += 1) {
         const latest = await loadStatus();
-        setDda(latest);
-        if (isCatalogueDdaReady(latest)) {
+        setDda(latest.direct_debit);
+        if (latest.ready || isCatalogueDdaReady(latest.direct_debit)) {
+          setAuthorised(true);
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, 1000));

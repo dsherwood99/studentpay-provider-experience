@@ -418,9 +418,19 @@ export async function POST(request: Request) {
   const providerOrderId =
     body.providerOrderId || createId(`AA-${course.code}`);
 
-  const amountToCharge = isPayNow
-    ? Number(body.cardPayment?.amount_to_charge_now ?? course.paymentPlan.totalFee)
-    : Number(body.cardPayment?.amount_to_charge_now || 0);
+  const amountToCharge = isPayNow ? course.paymentPlan.totalFee : 0;
+  const submittedAmount = body.cardPayment?.amount_to_charge_now;
+  if (
+    isPayNow &&
+    submittedAmount !== undefined &&
+    Number(submittedAmount) !== amountToCharge
+  ) {
+    return jsonError(
+      400,
+      "AMOUNT_MISMATCH",
+      "The amount to charge does not match this course.",
+    );
+  }
 
   const payload = buildProviderCheckoutPayload({
     provider,
@@ -435,7 +445,7 @@ export async function POST(request: Request) {
       ? {
           token: cardToken,
           amount_to_charge_now: amountToCharge,
-          payment_purpose: body.cardPayment?.payment_purpose || "card",
+          payment_purpose: "card",
         }
       : undefined,
   });

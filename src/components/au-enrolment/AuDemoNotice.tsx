@@ -1,10 +1,9 @@
 export function AuDemoNotice() {
   return (
     <p className="au-plan-notice" role="note">
-      <strong>Academy Australia enrolment is held.</strong> Bridal Freelancer
-      Bundle uses Academy Australia&apos;s approved weekly terms. This page
-      does not submit an enrolment and it does not enrol a student with Bela
-      Beauty College.
+      <strong>Australian payment plan.</strong> Bridal Freelancer Bundle is
+      AUD $3,500, with AUD $4 upfront and 152 weekly payments of AUD $23. This
+      page demonstrates the plan and does not create an enrolment.
     </p>
   );
 }
