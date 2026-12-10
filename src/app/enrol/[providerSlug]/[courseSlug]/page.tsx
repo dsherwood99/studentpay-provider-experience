@@ -5,7 +5,7 @@ import { NzCourseConfigurationUnavailable } from "@/components/nz-enrolment/Cour
 import { NzCourseLegalGate } from "@/components/nz-enrolment/CourseLegalGate";
 import { NzCoursePlanNotOpen } from "@/components/nz-enrolment/CoursePlanNotOpen";
 import { NzCourseNotFound } from "@/components/nz-enrolment/CourseNotFound";
-import { AcademyNzPlanPending } from "@/components/academy/AcademyNzPlanPending";
+import { ACADEMY_NZ_HOSTED_CHECKOUT_URL } from "@/lib/academy-markets";
 import { NzEnrolmentCheckout } from "@/components/nz-enrolment/EnrolmentCheckout";
 import { getCourseBySlug } from "@/config/courses";
 import { getProviderBySlug } from "@/config/providers";
@@ -171,7 +171,10 @@ export default async function EnrolmentPage({
   }
 
   if (isAcademyHostedNzCheckout(providerSlug)) {
-    return <AcademyNzPlanPending />;
+    if (courseSlug !== "makeup-artistry-demo") {
+      notFound();
+    }
+    redirect(ACADEMY_NZ_HOSTED_CHECKOUT_URL);
   }
 
   const config = getProviderExperienceConfig();

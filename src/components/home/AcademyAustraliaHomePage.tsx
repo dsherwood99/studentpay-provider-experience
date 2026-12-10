@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ACADEMY_AU_PLAN_PATH,
-  ACADEMY_COURSES_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
 
@@ -93,41 +92,38 @@ export function AcademyAustraliaHomePage() {
         </div>
       </section>
 
-      <section className="aa-course-areas" id="australia">
+      <section className="aa-markets" aria-labelledby="academy-markets-heading">
         <div className="page-shell">
           <div className="aa-section-heading">
-            <p className="aa-script">Australia</p>
-            <h2>Bridal Freelancer Bundle</h2>
+            <h2 id="academy-markets-heading">Explore our payment plans</h2>
             <p>
-              The Australian worked example is AUD $3,500 in total, with AUD $4
-              upfront within 24 hours and 152 weekly payments of AUD $23. The
-              kit is not included. The course page demonstrates the plan and
-              does not create an enrolment.
+              Academy Australia operates in Australia and New Zealand, with
+              StudentPay enrolment demos for both markets.
             </p>
           </div>
-          <div className="button-row">
-            <Link href={ACADEMY_AU_PLAN_PATH} className="button button--primary">
-              Review the Australian plan
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="aa-course-areas aa-course-areas--nz" id="new-zealand">
-        <div className="page-shell">
-          <div className="aa-section-heading">
-            <p className="aa-script">New Zealand</p>
-            <h2>Makeup Artistry</h2>
-            <p>
-              The New Zealand worked example is a weekly plan on this site. The
-              first payment is a weekday within 30 days, and the bank account
-              is authorised before you confirm. Pay in full is not offered.
-            </p>
-          </div>
-          <div className="button-row">
-            <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="button button--primary">
-              Review the New Zealand plan
-            </Link>
+          <div className="aa-markets__grid">
+            <article className="aa-markets__card" id="australia">
+              <p className="aa-script">Australia</p>
+              <h3>Bridal Freelancer Bundle</h3>
+              <p>
+                AUD $3,500 total, with AUD $4 upfront within 24 hours and
+                152 weekly payments of AUD $23. The kit is not included.
+              </p>
+              <Link href={ACADEMY_AU_PLAN_PATH} className="button button--primary">
+                Review the Australian plan
+              </Link>
+            </article>
+            <article className="aa-markets__card" id="new-zealand">
+              <p className="aa-script">New Zealand</p>
+              <h3>Makeup Artistry</h3>
+              <p>
+                Explore the NZ weekly instalment plan, including payment date
+                selection and bank authorisation before confirmation.
+              </p>
+              <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="button button--primary">
+                Open NZ enrolment demo
+              </Link>
+            </article>
           </div>
         </div>
       </section>
@@ -164,30 +160,6 @@ export function AcademyAustraliaHomePage() {
         </div>
       </section>
 
-      <section className="aa-final-cta">
-        <div className="page-shell aa-final-cta__inner">
-          <div>
-            <p className="aa-script">Choose a market</p>
-            <h2>Review the plan for Australia or New Zealand.</h2>
-            <p>
-              Bridal Freelancer Bundle is the Australian plan. Makeup Artistry
-              is the New Zealand plan. Both stay on academyaustralia.com.
-            </p>
-          </div>
-
-          <div className="button-row">
-            <Link href={ACADEMY_AU_PLAN_PATH} className="button button--primary">
-              Australia
-            </Link>
-            <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="button button--secondary">
-              New Zealand
-            </Link>
-            <Link href={ACADEMY_COURSES_PATH} className="button button--secondary">
-              Course catalogue
-            </Link>
-          </div>
-        </div>
-      </section>
     </>
   );
 }
