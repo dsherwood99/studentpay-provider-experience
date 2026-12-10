@@ -531,10 +531,16 @@ export function formatApiError(
   if (typeof value === "object") {
     const record = value as Record<string, unknown>;
 
+    const missing = Array.isArray(record.missing_fields)
+      ? record.missing_fields.filter((field) => typeof field === "string")
+      : [];
+
     for (const key of ["message", "error", "detail", "title"]) {
       const nested = record[key];
       if (typeof nested === "string" && nested.trim()) {
-        return nested.trim();
+        return missing.length
+          ? `${nested.trim()} Missing: ${missing.join(", ")}.`
+          : nested.trim();
       }
       if (nested && typeof nested === "object") {
         const nestedMessage = formatApiError(nested, "");

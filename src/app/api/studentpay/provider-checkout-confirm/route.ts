@@ -1,3 +1,4 @@
+import { ACADEMYAU_AGREEMENT_VERSION } from "@/lib/au-enrolment/agreement";
 import { reviewModeMutationResponse } from "@/lib/nz-enrolment/review-mode";
 import {
   formatApiError,
@@ -26,6 +27,12 @@ type ConfirmationRequest = {
     payment_plan_accepted?: boolean;
     information_confirmed?: boolean;
     privacy_consent_accepted?: boolean;
+    provider_student_agreement_accepted?: boolean;
+  };
+  agreements?: {
+    provider_student?: {
+      version?: string;
+    };
   };
   confirmed_at?: string;
 };
@@ -152,6 +159,9 @@ export async function POST(request: Request) {
       );
     }
 
+    const academyAgreement =
+      config.providerCode === "ACADEMYAU" &&
+      payload.declarations?.provider_student_agreement_accepted === true;
     const upstreamPayload = {
       ...payload,
       provider: {
@@ -161,6 +171,15 @@ export async function POST(request: Request) {
         provider_code: config.providerCode,
         provider_order_id: payload.provider?.provider_order_id,
       },
+      ...(academyAgreement
+        ? {
+            agreements: {
+              provider_student: {
+                version: ACADEMYAU_AGREEMENT_VERSION,
+              },
+            },
+          }
+        : {}),
     };
 
     const incomingUserAgent = request.headers.get("user-agent") || "";
@@ -212,6 +231,7 @@ export async function POST(request: Request) {
           ),
           confirm_url: config.confirmUrl,
           upstream_status: upstreamResponse.status,
+          missing_fields: upstreamJson.missing_fields,
         },
         { status: upstreamResponse.status || 502 },
       );
