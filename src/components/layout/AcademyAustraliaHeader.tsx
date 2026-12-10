@@ -1,3 +1,4 @@
+// Header for the Academy Australia site: Australia and New Zealand.
 import Image from "next/image";
 import Link from "next/link";
 import {
