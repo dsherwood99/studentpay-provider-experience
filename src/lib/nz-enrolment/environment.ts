@@ -264,22 +264,8 @@ export function requireNzEnrolmentSessionSecret(): {
     process.env.ENROLMENT_CHECKOUT_SESSION_SECRET?.trim() ||
     "";
 
-  if (isProductionAppEnv()) {
-    if (secret.length < 16) {
-      return { error: "SESSION_NOT_CONFIGURED" };
-    }
-    return { secret };
+  if (secret.length < 16) {
+    return { error: "SESSION_NOT_CONFIGURED" };
   }
-
-  if (secret.length >= 16) {
-    return { secret };
-  }
-
-  if (isNzEnrolmentProductAvailable() && getStudentpayEnv() === "sandbox") {
-    if (secret.length < 16) {
-      return { error: "SESSION_NOT_CONFIGURED" };
-    }
-  }
-
-  return { secret: secret || "nz-enrolment-checkout-dev-secret" };
+  return { secret };
 }

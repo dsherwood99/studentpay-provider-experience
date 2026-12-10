@@ -183,6 +183,7 @@ describe("NZ hosted product and environment isolation", () => {
       "utf8",
     );
     assert.match(probe, /getStudentpayEnv\(\) !== "sandbox"/);
+    assert.match(probe, /NZ_ENVIRONMENT_PROBE_TOKEN/);
     assert.match(probe, /status: 404/);
     assert.match(probe, /api_base_url/);
     assert.match(probe, /api_git_commit_sha/);
@@ -231,6 +232,13 @@ describe("NZ hosted product and environment isolation", () => {
     process.env.HOSTED_PRODUCT_MODE = "nz_enrolment";
     process.env.STUDENTPAY_ENV = "production";
     assert.equal(requireNzEnrolmentSessionSecret().error, "SESSION_NOT_CONFIGURED");
+    process.env.STUDENTPAY_ENV = "sandbox";
+    assert.equal(requireNzEnrolmentSessionSecret().error, "SESSION_NOT_CONFIGURED");
+    const source = readFileSync(
+      path.join(path.resolve(fileURLToPath(new URL(".", import.meta.url))), "environment.ts"),
+      "utf8",
+    );
+    assert.doesNotMatch(source, /nz-enrolment-checkout-dev-secret/);
   });
 
   it("H. missing provider key fails closed", () => {

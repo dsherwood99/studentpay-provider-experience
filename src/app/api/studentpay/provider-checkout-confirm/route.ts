@@ -65,11 +65,6 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(
-      "Provider Experience confirmation payload:",
-      JSON.stringify(payload, null, 2),
-    );
-
     const providerCode = payload.provider?.provider_code || "";
 
     if (
@@ -168,11 +163,6 @@ export async function POST(request: Request) {
       },
     };
 
-    console.log(
-      "Provider Experience confirmation upstream:",
-      config.confirmUrl,
-    );
-
     const incomingUserAgent = request.headers.get("user-agent") || "";
     // Prefer Vercel’s trusted client IP. Do not copy client-supplied
     // x-forwarded-for (spoofable) into the upstream original-forwarded header.
@@ -212,11 +202,6 @@ export async function POST(request: Request) {
       };
     }
 
-    console.log(
-      "Provider Experience confirmation response:",
-      JSON.stringify(upstreamJson, null, 2),
-    );
-
     if (!upstreamResponse.ok || upstreamJson.success === false) {
       return Response.json(
         {
@@ -227,7 +212,6 @@ export async function POST(request: Request) {
           ),
           confirm_url: config.confirmUrl,
           upstream_status: upstreamResponse.status,
-          upstream: upstreamJson,
         },
         { status: upstreamResponse.status || 502 },
       );

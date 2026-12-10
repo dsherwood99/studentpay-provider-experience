@@ -278,12 +278,8 @@ export function getProviderExperienceConfig() {
     process.env.STUDENTPAY_PROVIDER_ACCOUNT_ID ||
     "";
 
-  // Default off in deployed environments with credentials so sandbox E2E hits
-  // StudentPay. Opt in explicitly for local harness work without an API key.
-  const mockModeEnv = process.env.HARNESS_MOCK_MODE?.toLowerCase();
-  const mockMode =
-    mockModeEnv === "true" ||
-    (mockModeEnv !== "false" && !(apiKey && providerAccountId));
+  // Fake success is opt-in. Missing credentials fail closed.
+  const mockMode = process.env.HARNESS_MOCK_MODE?.toLowerCase() === "true";
 
   return {
     apiBaseUrl,
