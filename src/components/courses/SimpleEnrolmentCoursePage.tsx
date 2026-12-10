@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { SampleCourseNotice } from "@/components/academy/SampleCourseNotice";
 import { SimpleEnrolmentCheckout } from "@/components/enrolment/SimpleEnrolmentCheckout";
 import type { Course } from "@/types/course";
 import type { EnrolmentPaymentOption } from "@/types/enrolment";
@@ -71,6 +72,7 @@ export function SimpleEnrolmentCoursePage({
       <section className="simple-course-body">
         <div className="page-shell simple-course-layout">
           <div className="simple-course-column">
+            {provider.slug === "academy-australia" ? <SampleCourseNotice /> : null}
             <article className="simple-course-card">
               <span className="simple-course-card__label">Course Provider</span>
               <h2>{content.providerName}</h2>

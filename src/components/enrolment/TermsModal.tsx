@@ -1,6 +1,8 @@
 "use client";
 
-type TermsModalType = "provider" | "studentpay" | "direct-debit";
+import { ACADEMYAU_AGREEMENT_HTML } from "@/lib/au-enrolment/agreement";
+
+type TermsModalType = "provider" | "studentpay" | "direct-debit" | "academy-student";
 
 type TermsModalProps = {
   type: TermsModalType;
@@ -63,6 +65,12 @@ export function TermsModal({
           </p>
           <p>Please complete the direct debit setup first.</p>
         </div>
+      ),
+    },
+    "academy-student": {
+      title: "Academy Australia Student Agreement",
+      body: (
+        <div dangerouslySetInnerHTML={{ __html: ACADEMYAU_AGREEMENT_HTML }} />
       ),
     },
     "direct-debit": {

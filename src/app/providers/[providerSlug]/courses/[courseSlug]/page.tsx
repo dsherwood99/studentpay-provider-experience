@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SampleCourseNotice } from "@/components/academy/SampleCourseNotice";
 import { AuPaymentPlanCoursePage } from "@/components/au-enrolment/AuPaymentPlanCoursePage";
 import { CatalogueCoursePage } from "@/components/courses/CatalogueCoursePage";
 import { CatalogueUnavailable } from "@/components/courses/CatalogueUnavailable";
@@ -46,7 +47,7 @@ export async function generateMetadata({
 
   return {
     title: `${course.title} | Academy Australia`,
-    description: `Academy Australia weekly plan for ${course.title}. Enrolment submission is held.`,
+    description: `Academy Australia weekly plan for ${course.title}. This page demonstrates the plan and does not create an enrolment.`,
     robots: { index: false, follow: false },
   };
 }
@@ -173,6 +174,10 @@ export default async function CourseDetailPage({
 
           <div className="course-detail-hero__grid">
             <div className="course-detail-hero__content">
+              {provider.slug === "academy-australia" ? (
+                <SampleCourseNotice />
+              ) : null}
+
               <p className="course-detail-eyebrow">{course.category}</p>
 
               <h1>{course.title}</h1>

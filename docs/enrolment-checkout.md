@@ -218,6 +218,31 @@ does not charge a deposit.
 
 ---
 
+## Academy Australia NZ demo
+
+Use a dedicated hosted checkout deployment (`studentpay-academy-nz-enrolment`)
+with `HOSTED_PRODUCT_MODE=nz_enrolment`,
+`NZ_HOSTED_TENANT_SLUG=academy-australia-nz`, `STUDENTPAY_ENV=production` and
+`NZ_STUDENTPAY_API_BASE_URL=https://api.studentpay.co.nz`.
+Set a dedicated `NZ_ENROLMENT_SESSION_SECRET` and a server-side
+`PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO` issued for the Production provider.
+Do not reuse the Australian `ACADEMY_API_KEY`.
+
+The NZ Production catalogue must return provider code `ACADEMYAU_NZ_DEMO`,
+Academy Australia branding and support details, the active demo course
+`makeup-artistry-demo`, and its active Production provider-student agreement.
+
+The Australian Academy site (`HOSTED_PRODUCT_MODE=academy`) links to that
+checkout on the same host at
+`/enrol/academy-australia-nz/makeup-artistry-demo`. The route stays limited to
+that tenant. It loads the live plan only when this deployment also has
+`STUDENTPAY_ENV=production`,
+`NZ_STUDENTPAY_API_BASE_URL=https://api.studentpay.co.nz`,
+`PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO` and `NZ_ENROLMENT_SESSION_SECRET`.
+Other NZ tenants stay unavailable on the Academy host, and the Academy
+homepage stays the marketing site. Do not submit a live enrolment, mandate
+or payment as a check.
+
 ## OLI first tenant (sandbox)
 
 | Field | Value |

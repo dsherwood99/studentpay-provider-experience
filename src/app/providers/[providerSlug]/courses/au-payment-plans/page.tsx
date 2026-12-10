@@ -16,7 +16,7 @@ type AuPaymentPlanDirectoryPageProps = {
 export const metadata: Metadata = {
   title: "Australian payment plans",
   description:
-    "Academy Australia weekly payment plans. Enrolment submission is held.",
+    "Academy Australia weekly payment plan. This demonstration does not create an enrolment.",
   robots: { index: false, follow: false },
 };
 

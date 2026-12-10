@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import {
   GENERIC_MAX_RECURRING_INSTALMENTS,
   getHostedProductMode,
+  academyNzDemoConfigured,
+  isNzCheckoutRouteEnabled,
   isNzEnrolmentProductAvailable,
   requireNzEnrolmentSessionSecret,
   resolveNzApiBaseUrl,
@@ -23,6 +25,7 @@ const managed = [
   "STUDENTPAY_PROVIDER_CODE",
   "ACADEMY_PROVIDER_CODE",
   "PROVIDER_API_KEY_OLI_NZ",
+  "PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO",
   "E13_INTERNAL_CANARY_HOSTED_ENABLED",
   "NZ_HOSTED_TENANT_SLUG",
   "VERCEL_PROJECT_PRODUCTION_URL",
@@ -64,6 +67,70 @@ describe("NZ hosted product and environment isolation", () => {
     assert.equal(resolveNzApiBaseUrl().url, "https://sandbox-api.studentpay.co.nz");
     assert.ok(getNzCourse("oli", "certification-course"));
     assert.ok(getNzTenantBySlug("fixture-institute"));
+  });
+
+  it("only exposes the Academy NZ demo on its dedicated NZ production deployment", () => {
+    const slug = "academy-australia-nz";
+    process.env.HOSTED_PRODUCT_MODE = "nz_enrolment";
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+
+    assert.equal(getNzTenantBySlug(slug), undefined);
+    process.env.NZ_HOSTED_TENANT_SLUG = slug;
+    assert.equal(getNzTenantBySlug(slug)?.providerCode, "ACADEMYAU_NZ_DEMO");
+    assert.equal(getNzTenantBySlug(slug)?.supportPhone, "1300 000 000");
+    assert.equal(getNzTenantBySlug("bela-nz"), undefined);
+
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://sandbox-api.studentpay.co.nz";
+    assert.equal(getNzTenantBySlug(slug), undefined);
+    process.env.STUDENTPAY_ENV = "sandbox";
+    assert.equal(getNzTenantBySlug(slug), undefined);
+  });
+
+  it("does not expose the Academy NZ demo on the Australian Academy deployment", () => {
+    process.env.HOSTED_PRODUCT_MODE = "academy";
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.NZ_HOSTED_TENANT_SLUG = "academy-australia-nz";
+    assert.equal(getNzTenantBySlug("academy-australia-nz"), undefined);
+    assert.equal(academyNzDemoConfigured(), false);
+    assert.equal(isNzEnrolmentProductAvailable(), false);
+  });
+
+  it("exposes only the Academy NZ demo on the Academy host when the NZ service is configured", () => {
+    process.env.HOSTED_PRODUCT_MODE = "academy";
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO = "academy-nz-demo-key";
+    process.env.NZ_ENROLMENT_SESSION_SECRET = "academy-nz-session-secret";
+
+    assert.equal(isNzEnrolmentProductAvailable(), false);
+    assert.equal(academyNzDemoConfigured(), true);
+    assert.equal(isNzCheckoutRouteEnabled("academy-australia-nz"), true);
+    assert.equal(isNzCheckoutRouteEnabled("oli"), false);
+    assert.equal(isNzCheckoutRouteEnabled("bela-nz"), false);
+    assert.equal(
+      getNzTenantBySlug("academy-australia-nz")?.providerCode,
+      "ACADEMYAU_NZ_DEMO",
+    );
+    assert.equal(getNzTenantBySlug("bela-nz"), undefined);
+    assert.equal(resolveNzApiBaseUrl().url, "https://api.studentpay.co.nz");
+  });
+
+  it("binds the dedicated Academy NZ Vercel project without matching the AU demo host", () => {
+    process.env.STUDENTPAY_ENV = "production";
+    process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
+    process.env.VERCEL_URL = "studentpay-academy-nz-enrolment.vercel.app";
+
+    assert.equal(getHostedProductMode(), "nz_enrolment");
+    assert.equal(
+      getNzTenantBySlug("academy-australia-nz")?.providerCode,
+      "ACADEMYAU_NZ_DEMO",
+    );
+    assert.equal(getNzTenantBySlug("bela-nz"), undefined);
+
+    process.env.VERCEL_URL = "studentpay-academy-australia-demo.vercel.app";
+    assert.equal(getNzTenantBySlug("academy-australia-nz"), undefined);
   });
 
   it("A2. sandbox Preview may target the NZ API Preview host", () => {
@@ -116,6 +183,7 @@ describe("NZ hosted product and environment isolation", () => {
       "utf8",
     );
     assert.match(probe, /getStudentpayEnv\(\) !== "sandbox"/);
+    assert.match(probe, /NZ_ENVIRONMENT_PROBE_TOKEN/);
     assert.match(probe, /status: 404/);
     assert.match(probe, /api_base_url/);
     assert.match(probe, /api_git_commit_sha/);
@@ -164,6 +232,13 @@ describe("NZ hosted product and environment isolation", () => {
     process.env.HOSTED_PRODUCT_MODE = "nz_enrolment";
     process.env.STUDENTPAY_ENV = "production";
     assert.equal(requireNzEnrolmentSessionSecret().error, "SESSION_NOT_CONFIGURED");
+    process.env.STUDENTPAY_ENV = "sandbox";
+    assert.equal(requireNzEnrolmentSessionSecret().error, "SESSION_NOT_CONFIGURED");
+    const source = readFileSync(
+      path.join(path.resolve(fileURLToPath(new URL(".", import.meta.url))), "environment.ts"),
+      "utf8",
+    );
+    assert.doesNotMatch(source, /nz-enrolment-checkout-dev-secret/);
   });
 
   it("H. missing provider key fails closed", () => {
