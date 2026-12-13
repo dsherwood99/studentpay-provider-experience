@@ -101,8 +101,11 @@ export function AcademyAustraliaHomePage() {
           <div className="aa-markets__grid">
             <article className="aa-markets__card">
               <p className="aa-script">Australia</p>
-              <h3>Course demo coming soon</h3>
-              <p>The Australian hosted checkout demo is in development.</p>
+              <h3>Makeup Artistry</h3>
+              <p>Try the Australian checkout with 60 weekly instalments of AUD $20.</p>
+              <Link href="/enrol/academy-australia-au/makeup-artistry-demo" className="button button--primary">
+                Open AU enrolment demo
+              </Link>
             </article>
             <article className="aa-markets__card" id="new-zealand">
               <p className="aa-script">New Zealand</p>
