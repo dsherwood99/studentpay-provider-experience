@@ -92,14 +92,35 @@ export function AcademyAustraliaHomePage() {
         </div>
       </section>
 
-      <section className="aa-markets" aria-labelledby="academy-markets-heading">
+      <section className="aa-markets" aria-labelledby="academy-checkout-heading">
         <div className="page-shell">
           <div className="aa-section-heading">
-            <h2 id="academy-markets-heading">Explore our payment plans</h2>
-            <p>
-              Academy Australia operates in Australia and New Zealand, with
-              StudentPay enrolment demos for both markets.
-            </p>
+            <h2 id="academy-checkout-heading">Enrolment Checkout</h2>
+            <p>Explore StudentPay’s hosted enrolment checkout for Australia and New Zealand.</p>
+          </div>
+          <div className="aa-markets__grid">
+            <article className="aa-markets__card">
+              <p className="aa-script">Australia</p>
+              <h3>Course demo coming soon</h3>
+              <p>The Australian hosted checkout demo is in development.</p>
+            </article>
+            <article className="aa-markets__card" id="new-zealand">
+              <p className="aa-script">New Zealand</p>
+              <h3>Makeup Artistry</h3>
+              <p>Explore the weekly instalment plan, payment date selection and bank authorisation.</p>
+              <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="button button--primary">
+                Open NZ enrolment demo
+              </Link>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="aa-markets" aria-labelledby="academy-integration-heading">
+        <div className="page-shell">
+          <div className="aa-section-heading">
+            <h2 id="academy-integration-heading">Enrolment Integration (API)</h2>
+            <p>See how providers can integrate StudentPay into their own enrolment experience.</p>
           </div>
           <div className="aa-markets__grid">
             <article className="aa-markets__card" id="australia">
@@ -113,16 +134,10 @@ export function AcademyAustraliaHomePage() {
                 Review the Australian plan
               </Link>
             </article>
-            <article className="aa-markets__card" id="new-zealand">
+            <article className="aa-markets__card">
               <p className="aa-script">New Zealand</p>
-              <h3>Makeup Artistry</h3>
-              <p>
-                Explore the NZ weekly instalment plan, including payment date
-                selection and bank authorisation before confirmation.
-              </p>
-              <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="button button--primary">
-                Open NZ enrolment demo
-              </Link>
+              <h3>Course demo coming soon</h3>
+              <p>The New Zealand API integration demo will be added here.</p>
             </article>
           </div>
         </div>
