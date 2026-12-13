@@ -3,6 +3,8 @@ import { resolveAuthoritativeHostedCourseBySlug } from "./api-catalogue-overlay.
 import { getNzCourse } from "./courses.ts";
 import { jsonError } from "./errors.ts";
 import {
+  ACADEMY_NZ_DEMO_TENANT,
+  academyNzDemoConfigured,
   isNzEnrolmentProductAvailable,
   resolveNzApiBaseUrl,
 } from "./environment.ts";
@@ -18,8 +20,13 @@ import {
 import { getNzTenantBySlug } from "./tenants.ts";
 import type { NzCheckoutSession, NzCourse, NzTenant } from "./types.ts";
 
-export function assertNzHostedProductReady(): Response | null {
-  if (!isNzEnrolmentProductAvailable()) {
+export function assertNzHostedProductReady(
+  providerSlug?: string,
+): Response | null {
+  const admitted =
+    isNzEnrolmentProductAvailable() ||
+    (academyNzDemoConfigured() && providerSlug === ACADEMY_NZ_DEMO_TENANT);
+  if (!admitted) {
     return jsonError(404, "PROVIDER_NOT_FOUND");
   }
   const api = resolveNzApiBaseUrl();
@@ -32,9 +39,8 @@ export function assertNzHostedProductReady(): Response | null {
 export function requireNzApiBaseUrl():
   | { url: string }
   | { error: Response } {
-  const blocked = assertNzHostedProductReady();
-  if (blocked) {
-    return { error: blocked };
+  if (!isNzEnrolmentProductAvailable() && !academyNzDemoConfigured()) {
+    return { error: jsonError(404, "PROVIDER_NOT_FOUND") };
   }
   const api = resolveNzApiBaseUrl();
   if (api.error || !api.url) {
@@ -68,7 +74,7 @@ export function resolveTenantContext(providerSlug: string): {
   tenant?: NzTenant;
   error?: Response;
 } {
-  const blocked = assertNzHostedProductReady();
+  const blocked = assertNzHostedProductReady(providerSlug);
   if (blocked) {
     return { error: blocked };
   }

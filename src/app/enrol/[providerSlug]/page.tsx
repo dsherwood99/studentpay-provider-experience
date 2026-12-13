@@ -1,10 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import type { CSSProperties } from "react";
+import { AcademyNzPlanPending } from "@/components/academy/AcademyNzPlanPending";
 import { NzCourseCatalogue } from "@/components/nz-enrolment/CourseCatalogue";
 import { NzCourseConfigurationUnavailable } from "@/components/nz-enrolment/CourseConfigurationUnavailable";
 import { listAuthoritativeHostedCourses } from "@/lib/nz-enrolment/api-catalogue-overlay";
 import { toPublicCourse } from "@/lib/nz-enrolment/courses";
-import { isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
+import {
+  isAcademyHostedNzCheckout,
+  isNzCheckoutRouteEnabled,
+} from "@/lib/nz-enrolment/environment";
 import { isNzHostedReviewMode } from "@/lib/nz-enrolment/review-mode";
 import { tenantCssVars } from "@/lib/nz-enrolment/presentation";
 import { getNzTenantBySlug, toPublicTenant } from "@/lib/nz-enrolment/tenants";
@@ -15,8 +19,13 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps) {
   const { providerSlug } = await params;
-  if (!isNzEnrolmentProductAvailable()) {
-    return {};
+  if (!isNzCheckoutRouteEnabled(providerSlug)) {
+    return isAcademyHostedNzCheckout(providerSlug)
+      ? {
+          title: "New Zealand | Academy Australia",
+          robots: { index: false, follow: false },
+        }
+      : {};
   }
   const tenant = getNzTenantBySlug(providerSlug);
   if (!tenant) {
@@ -30,7 +39,10 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function NzProviderEnrolPage({ params }: PageProps) {
   const { providerSlug } = await params;
-  if (!isNzEnrolmentProductAvailable()) {
+  if (!isNzCheckoutRouteEnabled(providerSlug)) {
+    if (isAcademyHostedNzCheckout(providerSlug)) {
+      return <AcademyNzPlanPending />;
+    }
     notFound();
   }
 

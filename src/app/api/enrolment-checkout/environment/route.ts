@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import {
   configuredNzHostedTenantSlug,
   getHostedProductMode,
@@ -60,12 +61,22 @@ async function probeNzApiEnvironment(apiBaseUrl: string): Promise<ApiEnvironment
   }
 }
 
+function probeAuthorised(request: Request): boolean {
+  const expected = process.env.NZ_ENVIRONMENT_PROBE_TOKEN?.trim() || "";
+  const presented = request.headers.get("x-studentpay-probe")?.trim() || "";
+  if (expected.length < 16 || presented.length !== expected.length) {
+    return false;
+  }
+  return timingSafeEqual(Buffer.from(presented), Buffer.from(expected));
+}
+
 /**
  * Sandbox-only wiring probe. Confirms which NZ API host this Preview is using
- * without exposing secrets. Production always 404s.
+ * without exposing secrets. Production always 404s. Sandbox 404s unless the
+ * caller presents NZ_ENVIRONMENT_PROBE_TOKEN.
  */
-export async function GET() {
-  if (getStudentpayEnv() !== "sandbox") {
+export async function GET(request: Request) {
+  if (getStudentpayEnv() !== "sandbox" || !probeAuthorised(request)) {
     return new Response(null, { status: 404 });
   }
 

@@ -32,6 +32,25 @@ export function catalogueDdaStepAvailable(
   );
 }
 
+export function publicCatalogueDda(
+  dda: CatalogueDdaRecord | null | undefined,
+): CatalogueDdaRecord | null {
+  if (!dda) {
+    return null;
+  }
+  return {
+    dda_id: dda.dda_id ?? null,
+    status: dda.status ?? null,
+    processor: dda.processor ?? null,
+    processor_status: dda.processor_status ?? null,
+    consent_accepted: dda.consent_accepted ?? null,
+    ready: isCatalogueDdaReady(dda),
+    processor_payer_id: null,
+    processor_mandate_id: null,
+    setup_url: null,
+  };
+}
+
 export function isCatalogueDdaReady(dda: CatalogueDdaRecord | null | undefined): boolean {
   if (!dda) {
     return false;

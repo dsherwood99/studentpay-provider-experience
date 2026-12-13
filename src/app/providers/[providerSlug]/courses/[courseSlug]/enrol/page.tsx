@@ -37,7 +37,7 @@ export async function generateMetadata({
   return {
     title: `${course.title} enrolment`,
     description:
-      "Held Academy Australia enrolment. The approved weekly plan is shown and the form cannot be submitted.",
+      "Academy Australia weekly plan demonstration. This page does not create an enrolment.",
     robots: { index: false, follow: false },
   };
 }

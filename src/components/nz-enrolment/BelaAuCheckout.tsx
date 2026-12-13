@@ -137,7 +137,11 @@ export function BelaAuCheckout({
   const phase = bankPhase;
 
   return (
-    <div className={styles.page} data-testid="nz-enrolment-single-page">
+    <div
+      className={styles.page}
+      data-provider={tenant.slug}
+      data-testid="nz-enrolment-single-page"
+    >
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <img

@@ -7,7 +7,10 @@ import { CourseCard } from "@/components/courses/CourseCard";
 import { ProviderIdentity } from "@/components/providers/ProviderIdentity";
 import { getCoursesByProvider } from "@/config/courses";
 import { getProviderBySlug } from "@/config/providers";
-import { AU_PAYMENT_PLAN_DIRECTORY_PATH } from "@/lib/au-enrolment/courses";
+import {
+  ACADEMY_AU_PLAN_PATH,
+  ACADEMY_NZ_CHECKOUT_PATH,
+} from "@/lib/academy-markets";
 import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { listCatalogueCourses } from "@/lib/provider-experience/catalogue-server";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
@@ -52,6 +55,7 @@ export default async function CourseCataloguePage({
   const courseCount = catalogueMode
     ? catalogueCourses.length
     : legacyCourses.length;
+  const academyMarkets = provider.slug === "academy-australia" && !catalogueMode;
 
   return (
     <div className="course-catalogue-page">
@@ -72,7 +76,9 @@ export default async function CourseCataloguePage({
             <p>
               {catalogueMode
                 ? `Explore current ${provider.name} courses and payment plans.`
-                : "Explore flexible online courses across beauty, psychology, technology and animal care, with upfront and payment-plan options available."}
+                : academyMarkets
+                  ? "Australia and New Zealand each have one payment plan. The other pages are sample course pages."
+                  : "Explore flexible online courses across beauty, psychology, technology and animal care, with upfront and payment-plan options available."}
             </p>
           </div>
 
@@ -82,28 +88,49 @@ export default async function CourseCataloguePage({
 
       <section className="course-catalogue-content">
         <div className="page-shell">
-          {provider.slug === "academy-australia" && !catalogueMode ? (
-            <div className="au-plan-catalogue-link">
-              <AuDemoNotice />
-              <Link href={AU_PAYMENT_PLAN_DIRECTORY_PATH} className="provider-text-link">
-                View Australian plan demos
-                <span aria-hidden="true">→</span>
-              </Link>
+          {academyMarkets ? (
+            <div className="au-plan-list">
+              <article className="au-plan-card">
+                <p className="au-plan-card__kicker">Australia</p>
+                <h2>Bridal Freelancer Bundle</h2>
+                <AuDemoNotice />
+                <Link href={ACADEMY_AU_PLAN_PATH} className="provider-text-link">
+                  Review the Australian plan
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </article>
+              <article className="au-plan-card">
+                <p className="au-plan-card__kicker">New Zealand</p>
+                <h2>Makeup Artistry</h2>
+                <p>
+                  Weekly plan on this site. The first payment is a weekday
+                  within 30 days, and the bank account is authorised before you
+                  confirm. Pay in full is not offered.
+                </p>
+                <Link href={ACADEMY_NZ_CHECKOUT_PATH} className="provider-text-link">
+                  Review the New Zealand plan
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </article>
             </div>
-          ) : null}
+          ) : (
+            <div className="course-catalogue-toolbar">
+              <div>
+                <strong>
+                  {courseCount} {catalogueMode ? "courses" : "demo courses"}
+                </strong>
+                <span>
+                  {catalogueMode
+                    ? "Prices are loaded from the StudentPay catalogue."
+                    : "More provider courses can be added through configuration."}
+                </span>
+              </div>
+            </div>
+          )}
 
-          <div className="course-catalogue-toolbar">
-            <div>
-              <strong>
-                {courseCount} {catalogueMode ? "courses" : "demo courses"}
-              </strong>
-              <span>
-                {catalogueMode
-                  ? "Prices are loaded from the StudentPay catalogue."
-                  : "More provider courses can be added through configuration."}
-              </span>
-            </div>
-          </div>
+          {academyMarkets ? (
+            <h2 id="sample-courses">Sample course pages</h2>
+          ) : null}
 
           <div className="course-grid">
             {catalogueMode
