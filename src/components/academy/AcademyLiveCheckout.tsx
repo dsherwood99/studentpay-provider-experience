@@ -11,6 +11,11 @@ import {
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
+import {
+  clearedCheckoutForMethodChange,
+  planConfirmationReady,
+  visiblePayInFullOffer,
+} from "@/lib/au-enrolment/academy-payment-choice";
 import { checkoutLogoSrc } from "@/lib/au-enrolment/checkout-brand";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
@@ -62,6 +67,22 @@ type Quote = {
     directDebit: string;
   };
   publishableKey?: string;
+  paymentMethods?: {
+    plan?: {
+      totalCents?: number;
+      upfrontCents?: number;
+      weeklyCents?: number;
+      installments?: number;
+    };
+    payInFull?: {
+      available?: boolean;
+      live?: boolean;
+      sandbox?: boolean;
+      amountCents?: number;
+      processor?: string;
+      label?: string;
+    };
+  };
 };
 
 type EnrolmentResponse = {
@@ -74,6 +95,11 @@ type EnrolmentResponse = {
   agreement?: { html?: string | null; document_hash?: string | null };
   salesforce?: { opportunity_id?: string | null; stage?: string | null };
   enrolment_reference?: string | null;
+  payment_id?: string | null;
+  charged?: boolean;
+  subscription_id?: string | null;
+  processor?: string | null;
+  amount_cents?: number | null;
 };
 
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "NT", "ACT"] as const;
@@ -186,6 +212,7 @@ export function AcademyLiveCheckout({
     postcode: "",
   });
   const [selectedDate, setSelectedDate] = useState("");
+  const [method, setMethod] = useState<"payment_plan" | "pay_in_full">("payment_plan");
   const [openDoc, setOpenDoc] = useState<null | "plan" | "student">(null);
   const [enrolmentId, setEnrolmentId] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
@@ -349,6 +376,7 @@ export function AcademyLiveCheckout({
       setRecoveryToken(result.body.recovery_token || recoveryToken);
       setDocumentHash(hash);
       setPlanHtml(result.body.agreement.html);
+      setOpenDoc("plan");
       remember({
         enrolmentId: result.body.enrolment_id,
         recoveryToken: result.body.recovery_token,
@@ -442,16 +470,20 @@ export function AcademyLiveCheckout({
     return (
       <CheckoutShell {...shell}>
         <section className={styles.card}>
-          <h1>{done.activated ? "Payment plan confirmed" : "Enrolment saved"}</h1>
-          <p className={styles.copy}>{done.activated
+          <h1>{done.processor === "sandbox-one-off"
+            ? "Sandbox one-off recorded"
+            : done.activated ? "Payment plan confirmed" : "Enrolment saved"}</h1>
+          <p className={styles.copy}>{done.processor === "sandbox-one-off"
+            ? "No card was charged and no payment plan was created. Returning with the same checkout does not create a second charge."
+            : done.activated
             ? "The payment plan is confirmed. Returning to this page does not create a second plan."
-            : "The enrolment is saved. Bank setup or confirmation is still pending, and no second plan is created if you return."}</p>
+            : "The enrolment is saved. Activation is still pending, and no second plan is created if you return."}</p>
           <dl>
-            <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id}</dd></div>
+            <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id || done.payment_id}</dd></div>
             {done.salesforce?.opportunity_id ? <div><dt>Salesforce</dt><dd>{done.salesforce.opportunity_id}</dd></div> : null}
-            <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
+            {done.processor === "sandbox-one-off" ? null : <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
           </dl>
-          <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>
+          {done.processor === "sandbox-one-off" ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
         </section>
       </CheckoutShell>
     );
@@ -461,6 +493,62 @@ export function AcademyLiveCheckout({
   const captureKey = productionHost && (quote.publishableKey || "").startsWith("pk_live_")
     ? quote.publishableKey || ""
     : "";
+  const payInFull = visiblePayInFullOffer(quote.paymentMethods, productionHost);
+  const payingInFull = payInFull != null && method === "pay_in_full";
+  const planReady = planConfirmationReady({
+    detailsValid: Object.keys(visibleFieldErrors(fields)).length === 0,
+    dateAllowed: selectedDateAllowed(selectedDate || quote.firstWeeklyDebitDate, quote),
+    documentHash,
+    accepted,
+    captureReady: Boolean(captureKey),
+  });
+
+  function selectMethod(next: "payment_plan" | "pay_in_full") {
+    if (next === method) return;
+    const cleared = clearedCheckoutForMethodChange();
+    setMethod(next);
+    setDocumentHash(cleared.documentHash);
+    setPlanHtml(cleared.planHtml);
+    setAccepted(cleared.accepted);
+    setMessage(cleared.message);
+    setOpenDoc(null);
+  }
+
+  async function paySandbox() {
+    if (!quote || !payInFull || busy) return;
+    const localErrors = visibleFieldErrors(fields);
+    if (Object.keys(localErrors).length > 0) {
+      showFieldErrors(localErrors);
+      setMessage("Check the fields marked below. Nothing was submitted.");
+      return;
+    }
+    if (!accepted) {
+      setMessage("Accept the enrolment terms before you pay. Nothing was charged.");
+      document.getElementById("consent")?.focus();
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await post({
+        paymentOption: "pay_in_full",
+        amountCents: payInFull.amountCents,
+        paymentPlanAccepted: false,
+        directDebitServiceAgreementAccepted: false,
+      });
+      if (!result) return;
+      if (result.body.ok === true && result.body.subscription_id == null && result.body.charged === false) {
+        sessionStorage.removeItem(storageKey(quote.coursePath));
+        setDone(result.body);
+        return;
+      }
+      setMessage(result.body.message || "The one-off payment was not recorded. Nothing was charged.");
+    } catch {
+      setMessage("The one-off payment was not recorded. Nothing was charged.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <CheckoutShell {...shell}>
@@ -468,16 +556,47 @@ export function AcademyLiveCheckout({
           className={styles.formColumn}
           onSubmit={(event) => {
             event.preventDefault();
-            if (documentHash) void sign();
-            else void reviewPlan();
+            if (payingInFull) void paySandbox();
+            else void sign();
           }}
         >
           <nav className={`${styles.card} ${styles.steps}`} aria-label="Checkout steps">
-            <a href="#your-details">1. Your details</a>
-            <a href="#repayment-date">2. Payment details</a>
-            <a href="#agreements">3. Agreement</a>
-            <a href="#bank-authorisation">4. Bank authorisation</a>
+            <a href="#how-to-pay">1. Payment choice</a>
+            <a href="#your-details">2. Your details</a>
+            {payingInFull ? <a href="#agreements">3. Enrolment terms</a> : <a href="#repayment-date">3. Payment details</a>}
+            {payingInFull ? <a href="#one-off-payment">4. One-off payment</a> : <a href="#agreements">4. Agreement</a>}
           </nav>
+
+          <section id="how-to-pay" className={styles.card}>
+            <h2>How would you like to pay?</h2>
+            <fieldset className={styles.choiceGrid}>
+              <legend className={styles.choiceLegend}>How would you like to pay?</legend>
+              {payInFull ? (
+                <label className={styles.choiceCard} data-choice="pay-in-full" data-selected={payingInFull ? "true" : undefined}>
+                  <input type="radio" name="how-to-pay" checked={payingInFull} onChange={() => selectMethod("pay_in_full")} />
+                  <span className={styles.choiceCardMain}>
+                    <strong>Pay in full</strong>
+                    <em>{money(payInFull.amountCents || 0)}</em>
+                    <span className={styles.choiceCardBody}>One-off payment. {payInFull.label}</span>
+                  </span>
+                </label>
+              ) : null}
+              <label className={styles.choiceCard} data-choice="payment-plan" data-selected={payingInFull ? undefined : "true"}>
+                <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => selectMethod("payment_plan")} />
+                <span className={styles.choiceCardMain}>
+                  <strong>Payment plan</strong>
+                  <em>{weekly}<span className={styles.choiceCardPeriod}> per week</span></em>
+                  <span className={styles.choiceCardBody}>
+                    {quote.schedule.numberOfInstallments} weekly payments.
+                    {quote.schedule.upfrontPaymentCents > 0
+                      ? ` Upfront instalment ${money(quote.schedule.upfrontPaymentCents)}, separate from paying in full.`
+                      : " No upfront instalment."}
+                  </span>
+                  <small>Plan total {money(quote.schedule.coursePriceCents)}</small>
+                </span>
+              </label>
+            </fieldset>
+          </section>
 
           {enrolmentId ? (
             <p className={styles.recoveryNote} role="status">
@@ -546,7 +665,7 @@ export function AcademyLiveCheckout({
             </div>
           </section>
 
-          <section id="repayment-date" className={styles.card}>
+          {payingInFull ? null : <section id="repayment-date" className={styles.card}>
             <h2>Payment details</h2>
             <p className={styles.cardIntro}>There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it.</p>
             <div className={styles.paymentGrid}>
@@ -588,21 +707,27 @@ export function AcademyLiveCheckout({
               />
             </div>
             <p className={styles.secureNote}>Secure payment setup powered by StudentPay.</p>
-          </section>
+          </section>}
 
           <section id="agreements" className={styles.card}>
             <h2>Agreements & consent</h2>
-            <p className={styles.cardIntro}>Please review the following documents before continuing:</p>
+            <p className={styles.cardIntro}>{payingInFull
+              ? "Please review the enrolment terms before this one-off payment:"
+              : "Please review the following documents before continuing:"}</p>
             <div className={styles.documents}>
-              <button type="button" className={styles.document} aria-haspopup="dialog" onClick={() => setOpenDoc("plan")}>
-                <DocIcon />
-                <span className={styles.docLabel}>Payment Plan Agreement</span>
-              </button>
-              <a className={styles.document} href="https://www.studentpay.com.au/ddr-service-agreement" target="_blank" rel="noreferrer">
-                <DocIcon />
-                <span className={styles.docLabel}>Direct Debit Service Agreement</span>
-                <ExternalIcon />
-              </a>
+              {payingInFull ? null : (
+                <button type="button" className={styles.document} aria-haspopup="dialog" onClick={() => documentHash ? setOpenDoc("plan") : void reviewPlan()}>
+                  <DocIcon />
+                  <span className={styles.docLabel}>Payment Plan Agreement</span>
+                </button>
+              )}
+              {payingInFull ? null : (
+                <a className={styles.document} href="https://www.studentpay.com.au/ddr-service-agreement" target="_blank" rel="noreferrer">
+                  <DocIcon />
+                  <span className={styles.docLabel}>Direct Debit Service Agreement</span>
+                  <ExternalIcon />
+                </a>
+              )}
               <button
                 type="button"
                 className={styles.document}
@@ -619,30 +744,52 @@ export function AcademyLiveCheckout({
                 <ExternalIcon />
               </a>
             </div>
+            {payingInFull ? null : (
+              <button type="button" className={styles.reviewAction} onClick={() => void reviewPlan()} disabled={busy}>
+                Review payment plan
+              </button>
+            )}
             <div className={styles.consent}>
               <div className={styles.consentPanel}>
                 <p className={styles.consentLead}>Your agreement is required</p>
                 <label>
-                  <input id="consent" type="checkbox" checked={accepted} aria-required="true" onChange={(event) => setAccepted(event.target.checked)} />
-                  <span>I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.</span>
+                  <input
+                    id="consent"
+                    type="checkbox"
+                    checked={accepted}
+                    aria-required="true"
+                    disabled={!payingInFull && !documentHash}
+                    onChange={(event) => setAccepted(event.target.checked)}
+                  />
+                  <span>{payingInFull
+                    ? "I have read the enrolment terms and privacy policy and authorise this one-off sandbox payment. This does not create a payment plan."
+                    : "I have read and agree to the agreements above and authorise StudentPay to administer my payment plan."}</span>
                 </label>
               </div>
             </div>
           </section>
 
-          <section id="bank-authorisation" className={styles.card}>
-            <h2>Bank authorisation</h2>
-            <p className={styles.copy}>
-              {documentHash
-                ? "The account number is tokenised in this browser. StudentPay receives a token, not the account number. No debit is collected on this step."
-                : "Review the payment plan to open secure bank capture. Review saves a draft only. It does not sign, activate, debit, or email the provider."}
-            </p>
-            <BankSourceCapture ref={captureRef} publishableKey={captureKey} disabled={!documentHash || !captureKey} />
-          </section>
+          {payingInFull ? (
+            <section id="one-off-payment" className={styles.card}>
+              <h2>One-off payment</h2>
+              <p className={styles.copy}>Sandbox one-off fixture. No card is charged, and no direct debit or weekly subscription is created.</p>
+              <p className={styles.selectedDate}><span>Amount payable</span><strong>{money(payInFull?.amountCents || 0)}</strong></p>
+            </section>
+          ) : (
+            <section id="bank-authorisation" className={styles.card}>
+              <h2>Bank authorisation</h2>
+              <p className={styles.copy}>
+                {documentHash
+                  ? "The account number is tokenised in this browser. StudentPay receives a token, not the account number. No debit is collected on this step."
+                  : "Review the payment plan before bank capture. Review prepares the agreement only. It does not sign, activate, debit, or email the provider."}
+              </p>
+              <BankSourceCapture key={method} ref={captureRef} publishableKey={captureKey} disabled={!documentHash || !captureKey} />
+            </section>
+          )}
 
           {message ? <p className={message.startsWith("Payment plan prepared") ? styles.copy : styles.error} role="status">{message}</p> : null}
-          <button className={styles.button} type="submit" disabled={busy || (Boolean(documentHash) && !captureKey)}>
-            {documentHash ? "Enrol now" : "Review payment plan"}
+          <button className={styles.button} type="submit" disabled={busy || (payingInFull ? !accepted : !planReady)}>
+            {payingInFull ? `Pay ${money(payInFull?.amountCents || 0)} sandbox demonstration` : "Confirm Enrolment & Activate Payment Plan"}
           </button>
         </form>
 
@@ -662,18 +809,28 @@ export function AcademyLiveCheckout({
         <aside className={styles.summary} aria-label="Course and repayment summary">
           <p className={styles.providerName}>{providerName}</p>
           <h1>{quote.courseName}</h1>
-          <p className={styles.price}>{weekly}</p>
-          <p className={styles.priceLabel}>per week</p>
-          <dl>
-            <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
-            <div><dt>Upfront payment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
-            <div><dt>Weekly repayments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
-            <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div>
-            <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
-          </dl>
-          <p className={styles.copy}>{quote.schedule.upfrontPaymentCents === 0
-            ? "There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it."
-            : "A debit does not start until you enrol and StudentPay confirms it."}</p>
+          {payingInFull ? (
+            <>
+              <p className={styles.price}>{money(payInFull?.amountCents || 0)}</p>
+              <p className={styles.priceLabel}>one-off sandbox payment</p>
+              <p className={styles.copy}>{payInFull?.label}</p>
+            </>
+          ) : (
+            <>
+              <p className={styles.price}>{weekly}</p>
+              <p className={styles.priceLabel}>per week</p>
+              <dl>
+                <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
+                <div><dt>Upfront payment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+                <div><dt>Weekly repayments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+                <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div>
+                <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
+              </dl>
+              <p className={styles.copy}>{quote.schedule.upfrontPaymentCents === 0
+                ? "There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it."
+                : "A debit does not start until you enrol and StudentPay confirms it."}</p>
+            </>
+          )}
           {supportEmail ? <p className={styles.copy}><a href={`mailto:${supportEmail}`}>{supportEmail}</a></p> : null}
           <Link href={listingPath}>Back to courses</Link>
         </aside>
