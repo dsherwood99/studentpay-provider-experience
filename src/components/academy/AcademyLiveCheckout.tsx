@@ -105,6 +105,7 @@ type EnrolmentResponse = {
   confirmed?: boolean;
   pending?: boolean;
   declined?: boolean;
+  outcome?: string;
   email_status?: string | null;
   payment_status?: string | null;
 };
@@ -612,6 +613,14 @@ export function AcademyLiveCheckout({
         directDebitServiceAgreementAccepted: false,
       });
       if (!result) return;
+      if (result.body.outcome === "setup") {
+        setMessage(result.body.message || "The card could not be set up. Nothing was charged. Check the card details and try again.");
+        return;
+      }
+      if (result.body.outcome === "uncertain") {
+        setMessage(result.body.message || "The card payment could not be confirmed. Do not submit another card yet. Return to this checkout to check the existing payment.");
+        return;
+      }
       if (result.body.declined) {
         setMessage(result.body.message || "The card payment was declined. Nothing was enrolled.");
         return;
