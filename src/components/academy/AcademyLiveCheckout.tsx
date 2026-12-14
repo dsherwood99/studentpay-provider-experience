@@ -11,6 +11,16 @@ import {
 } from "@/lib/au-enrolment/agreement";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
+const ACADEMY_LIVE_HOSTS = new Set([
+  "www.academyaustralia.com",
+  "academyaustralia.com",
+  "enrol.academyaustralia.com",
+]);
+
+function academyLiveHost(hostname: string) {
+  return ACADEMY_LIVE_HOSTS.has(hostname);
+}
+
 type Quote = {
   ok: true;
   provider?: {
@@ -283,7 +293,7 @@ export function AcademyLiveCheckout({
       return;
     }
     const hostname = typeof window === "undefined" ? "" : window.location.hostname;
-    const liveHost = quote.liveCapture === true && (hostname === "www.academyaustralia.com" || hostname === "academyaustralia.com");
+    const liveHost = quote.liveCapture === true && academyLiveHost(hostname);
     if (!liveHost) {
       setFieldErrors({});
       setMessage("This preview does not create an enrolment. The live checkout is unchanged.");
@@ -357,7 +367,7 @@ export function AcademyLiveCheckout({
   const host = typeof window === "undefined" ? null : window.location.hostname;
   const productionHost = host == null || (
     quote?.liveCapture === true &&
-    (host === "www.academyaustralia.com" || host === "academyaustralia.com")
+    academyLiveHost(host)
   );
   const providerName = quote?.provider?.name || "Academy Australia";
   const listingPath = quote?.provider?.listingPath || "/providers/academy-australia/courses";
