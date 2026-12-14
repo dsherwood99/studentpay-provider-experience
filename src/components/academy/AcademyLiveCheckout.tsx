@@ -1,0 +1,571 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { BankSourceCapture, type BankCaptureHandle } from "@/components/academy/BankSourceCapture";
+import {
+  ACADEMYAU_AGREEMENT_HASH,
+  ACADEMYAU_AGREEMENT_HTML,
+  ACADEMYAU_AGREEMENT_VERSION,
+} from "@/lib/au-enrolment/agreement";
+import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
+
+type Quote = {
+  ok: true;
+  coursePath: string;
+  courseName: string;
+  kitLabel: string;
+  schedule: {
+    coursePriceCents: number;
+    upfrontPaymentCents: number;
+    weeklyAmountCents: number;
+    numberOfInstallments: number;
+  };
+  signingDate: string;
+  firstWeeklyDebitDate: string;
+  agreements: {
+    provider: { version: string; documentHash: string };
+    paymentPlan: string;
+    directDebit: string;
+  };
+  publishableKey?: string;
+};
+
+type EnrolmentResponse = {
+  ok?: boolean;
+  activated?: boolean;
+  message?: string;
+  enrolment_id?: string;
+  recovery_token?: string;
+  errors?: Record<string, string>;
+  agreement?: { html?: string | null; document_hash?: string | null };
+  salesforce?: { opportunity_id?: string | null; stage?: string | null };
+  enrolment_reference?: string | null;
+};
+
+const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "NT", "ACT"] as const;
+const NAME = /^[A-Za-z][A-Za-z .'-]{0,79}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE = /^(?:\+?61|0)4\d{8}$/;
+const FIELD_ORDER = [
+  "firstName",
+  "lastName",
+  "dateOfBirth",
+  "email",
+  "mobile",
+  "addressLine1",
+  "addressLine2",
+  "suburb",
+  "state",
+  "postcode",
+  "firstPaymentDate",
+] as const;
+
+function visibleFieldErrors(fields: {
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  email: string;
+  mobile: string;
+  addressLine1: string;
+  addressLine2: string;
+  suburb: string;
+  state: string;
+  postcode: string;
+}): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const today = new Date().toISOString().slice(0, 10);
+  if (!NAME.test(fields.firstName.trim().replace(/\s+/g, " "))) {
+    errors.firstName = "Enter the student’s legal first name.";
+  }
+  if (!NAME.test(fields.lastName.trim().replace(/\s+/g, " "))) {
+    errors.lastName = "Enter the student’s legal last name.";
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.dateOfBirth) || fields.dateOfBirth >= today) {
+    errors.dateOfBirth = "Enter a valid date of birth.";
+  }
+  if (!EMAIL.test(fields.email.trim())) errors.email = "Enter a valid student email.";
+  if (!MOBILE.test(fields.mobile.replace(/[\s()-]/g, ""))) {
+    errors.mobile = "Enter an Australian mobile number, such as 0412 345 678.";
+  }
+  if (fields.addressLine1.trim().length < 3) errors.addressLine1 = "Enter the street address.";
+  if (fields.suburb.trim().length < 2) errors.suburb = "Enter the suburb.";
+  if (!STATES.includes(fields.state as (typeof STATES)[number])) errors.state = "Select a state or territory.";
+  if (!/^\d{4}$/.test(fields.postcode.trim())) errors.postcode = "Enter a 4-digit postcode.";
+  return errors;
+}
+
+function money(cents: number) {
+  return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
+}
+
+function IsolatedHtml({ html }: { html: string }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const root = host.shadowRoot || host.attachShadow({ mode: "open" });
+    root.innerHTML = html;
+  }, [html]);
+  return <div ref={hostRef} />;
+}
+
+function FieldError({ name, errors }: { name: string; errors: Record<string, string> }) {
+  if (!errors[name]) return null;
+  return <p className={styles.error} id={`${name}-error`}>{errors[name]}</p>;
+}
+
+function displayDate(iso: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
+}
+
+function storageKey(coursePath: string) {
+  return `academy-live:${coursePath}`;
+}
+
+export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
+  const captureRef = useRef<BankCaptureHandle>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [fields, setFields] = useState({
+    firstName: "",
+    lastName: "",
+    dateOfBirth: "",
+    email: "",
+    mobile: "",
+    addressLine1: "",
+    addressLine2: "",
+    suburb: "",
+    state: "VIC",
+    postcode: "",
+  });
+  const [enrolmentId, setEnrolmentId] = useState("");
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [documentHash, setDocumentHash] = useState("");
+  const [planHtml, setPlanHtml] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<EnrolmentResponse | null>(null);
+
+  useEffect(() => {
+    const key = crypto.randomUUID().replace(/-/g, "");
+    setIdempotencyKey(key);
+    let cancelled = false;
+    void fetch(`/api/studentpay/au-enrolments?course=${encodeURIComponent(courseSlug)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json() as Quote & { ok?: boolean; message?: string };
+        if (cancelled) return;
+        if (!response.ok || body.ok !== true) {
+          setQuoteError(body.message || "The course price could not be confirmed. Nothing was submitted.");
+          return;
+        }
+        if (
+          body.agreements.provider.version !== ACADEMYAU_AGREEMENT_VERSION ||
+          body.agreements.provider.documentHash !== ACADEMYAU_AGREEMENT_HASH
+        ) {
+          setQuoteError("The agreement on this page does not match the approved Academy agreement. Nothing was submitted.");
+          return;
+        }
+        setQuote(body);
+        const saved = sessionStorage.getItem(storageKey(body.coursePath));
+        if (!saved) return;
+        const parsed = JSON.parse(saved) as {
+          idempotencyKey?: string;
+          enrolmentId?: string;
+          recoveryToken?: string;
+          documentHash?: string;
+          planHtml?: string;
+          fields?: typeof fields;
+        };
+        if (parsed.idempotencyKey) setIdempotencyKey(parsed.idempotencyKey);
+        if (parsed.enrolmentId) setEnrolmentId(parsed.enrolmentId);
+        if (parsed.recoveryToken) setRecoveryToken(parsed.recoveryToken);
+        if (parsed.documentHash) setDocumentHash(parsed.documentHash);
+        if (parsed.planHtml) setPlanHtml(parsed.planHtml);
+        if (parsed.fields) {
+          setFields((current) => ({
+            ...current,
+            ...parsed.fields,
+            addressLine2: parsed.fields?.addressLine2 || "",
+          }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setQuoteError("The course price could not be confirmed. Nothing was submitted.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseSlug]);
+
+  function remember(next: {
+    enrolmentId?: string;
+    recoveryToken?: string;
+    documentHash?: string;
+    planHtml?: string;
+  }) {
+    if (!quote) return;
+    sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
+      idempotencyKey,
+      enrolmentId: next.enrolmentId ?? enrolmentId,
+      recoveryToken: next.recoveryToken ?? recoveryToken,
+      documentHash: next.documentHash ?? documentHash,
+      planHtml: next.planHtml ?? planHtml,
+      fields,
+    }));
+  }
+
+  async function post(extra: Record<string, unknown>) {
+    if (!quote) return null;
+    const response = await fetch("/api/studentpay/au-enrolments", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": idempotencyKey,
+        ...(recoveryToken ? { "x-enrolment-recovery": recoveryToken } : {}),
+      },
+      body: JSON.stringify({
+        coursePath: quote.coursePath,
+        ...fields,
+        addressLine2: fields.addressLine2,
+        firstPaymentDate: quote.firstWeeklyDebitDate,
+        abilityToRepay: "",
+        providerAgreementVersion: quote.agreements.provider.version,
+        providerAgreementHash: quote.agreements.provider.documentHash,
+        enrolmentId: enrolmentId || undefined,
+        ...extra,
+      }),
+    });
+    return { status: response.status, body: await response.json() as EnrolmentResponse };
+  }
+
+  function showFieldErrors(errors: Record<string, string>) {
+    setFieldErrors(errors);
+    const first = FIELD_ORDER.find((name) => errors[name]);
+    if (!first) return;
+    document.getElementById(first)?.focus();
+    document.getElementById(`${first}-error`)?.scrollIntoView({ block: "center" });
+  }
+
+  async function reviewPlan() {
+    if (!quote || busy) return;
+    const localErrors = visibleFieldErrors(fields);
+    if (Object.keys(localErrors).length > 0) {
+      showFieldErrors(localErrors);
+      setMessage("Check the fields marked below. Nothing was submitted.");
+      return;
+    }
+    if (typeof window !== "undefined" && window.location.hostname !== "www.academyaustralia.com" && window.location.hostname !== "academyaustralia.com") {
+      setFieldErrors({});
+      setMessage("This preview does not create an enrolment. The live Academy checkout is unchanged.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    setFieldErrors({});
+    try {
+      const result = await post({});
+      if (!result) return;
+      const apiErrors = result.body.errors || {};
+      if (Object.keys(apiErrors).length > 0) {
+        showFieldErrors(apiErrors);
+        setMessage("Check the fields marked below. Nothing was submitted.");
+        return;
+      }
+      const hash = result.body.agreement?.document_hash || "";
+      if (!hash || !result.body.agreement?.html) {
+        setMessage(result.body.message || "The payment plan was not prepared. No plan was created.");
+        return;
+      }
+      setEnrolmentId(result.body.enrolment_id || enrolmentId);
+      setRecoveryToken(result.body.recovery_token || recoveryToken);
+      setDocumentHash(hash);
+      setPlanHtml(result.body.agreement.html);
+      remember({
+        enrolmentId: result.body.enrolment_id,
+        recoveryToken: result.body.recovery_token,
+        documentHash: hash,
+        planHtml: result.body.agreement.html,
+      });
+    } catch {
+      setMessage("The payment plan was not prepared. No plan was created.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sign() {
+    if (!quote || busy || !documentHash || !accepted) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const captured = await captureRef.current?.tokenise();
+      if (!captured?.ok) {
+        setMessage(captured?.message || "The bank account was not tokenised. No plan was created.");
+        return;
+      }
+      const result = await post({
+        documentHash,
+        paymentPlanAccepted: true,
+        directDebitServiceAgreementAccepted: true,
+        sourceToken: captured.token,
+      });
+      if (!result) return;
+      if (result.body.recovery_token) setRecoveryToken(result.body.recovery_token);
+      if (result.body.activated === true || result.body.salesforce?.opportunity_id) {
+        sessionStorage.removeItem(storageKey(quote.coursePath));
+        setDone(result.body);
+        return;
+      }
+      setMessage(result.body.message || "Enrolment was not completed. No further plan was created.");
+    } catch {
+      setMessage("Enrolment could not be confirmed. You can try again with the same details. No second plan is created.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const host = typeof window === "undefined" ? null : window.location.hostname;
+  const productionHost = host == null || host === "www.academyaustralia.com" || host === "academyaustralia.com";
+
+  if (quoteError) {
+    return (
+      <CheckoutShell productionHost={productionHost}>
+        <section className={styles.card}>
+          <h1>This course is not available</h1>
+          <p className={styles.copy}>{quoteError}</p>
+          <Link href="/providers/academy-australia/courses">Back to courses</Link>
+        </section>
+      </CheckoutShell>
+    );
+  }
+
+  if (!quote) {
+    return (
+      <CheckoutShell productionHost={productionHost}>
+        <p className={styles.copy}>Loading the course price.</p>
+      </CheckoutShell>
+    );
+  }
+
+  if (done) {
+    return (
+      <CheckoutShell productionHost={productionHost}>
+        <section className={styles.card}>
+          <h1>Enrolment received</h1>
+          <p className={styles.copy}>{done.message || "Your enrolment was received. No second plan is created if you return to this page."}</p>
+          <dl>
+            <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id}</dd></div>
+            {done.salesforce?.opportunity_id ? <div><dt>Salesforce</dt><dd>{done.salesforce.opportunity_id}</dd></div> : null}
+            <div><dt>First weekly debit</dt><dd>{displayDate(quote.firstWeeklyDebitDate)}</dd></div>
+          </dl>
+          <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>
+        </section>
+      </CheckoutShell>
+    );
+  }
+
+  const weekly = money(quote.schedule.weeklyAmountCents);
+  const captureKey = productionHost && (quote.publishableKey || "").startsWith("pk_live_")
+    ? quote.publishableKey || ""
+    : "";
+
+  return (
+    <CheckoutShell productionHost={productionHost}>
+        <form
+          className={styles.formColumn}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (documentHash) void sign();
+            else void reviewPlan();
+          }}
+        >
+          <nav className={`${styles.card} ${styles.steps}`} aria-label="Checkout steps">
+            <a href="#your-details">1. Your details</a>
+            <a href="#repayment-date">2. Payment details</a>
+            <a href="#agreements">3. Agreement</a>
+            <a href="#bank-authorisation">4. Bank authorisation</a>
+          </nav>
+
+          {enrolmentId ? (
+            <p className={styles.recoveryNote} role="status">
+              This checkout was restored. Continuing uses the same enrolment and does not create a second plan.
+            </p>
+          ) : null}
+
+          <section id="your-details" className={styles.card}>
+            <h2>Student details</h2>
+            {Object.keys(fieldErrors).length > 0 ? (
+              <p className={styles.error} role="alert">Check the fields marked below. Nothing was submitted.</p>
+            ) : null}
+            <div className={styles.pair}>
+              <label className={styles.field} htmlFor="firstName"><span>Legal first name</span>
+                <input id="firstName" required autoComplete="given-name" aria-invalid={Boolean(fieldErrors.firstName)} aria-describedby={fieldErrors.firstName ? "firstName-error" : undefined} value={fields.firstName} onChange={(event) => setFields({ ...fields, firstName: event.target.value })} />
+                <FieldError name="firstName" errors={fieldErrors} />
+              </label>
+              <label className={styles.field} htmlFor="lastName"><span>Legal last name</span>
+                <input id="lastName" required autoComplete="family-name" aria-invalid={Boolean(fieldErrors.lastName)} aria-describedby={fieldErrors.lastName ? "lastName-error" : undefined} value={fields.lastName} onChange={(event) => setFields({ ...fields, lastName: event.target.value })} />
+                <FieldError name="lastName" errors={fieldErrors} />
+              </label>
+            </div>
+            <label className={styles.field} htmlFor="dateOfBirth"><span>Date of birth</span>
+              <input id="dateOfBirth" required type="date" autoComplete="bday" aria-invalid={Boolean(fieldErrors.dateOfBirth)} aria-describedby={fieldErrors.dateOfBirth ? "dateOfBirth-error" : undefined} value={fields.dateOfBirth} onChange={(event) => setFields({ ...fields, dateOfBirth: event.target.value })} />
+              <FieldError name="dateOfBirth" errors={fieldErrors} />
+            </label>
+            <label className={styles.field} htmlFor="email"><span>Email</span>
+              <input id="email" required type="email" autoComplete="email" aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "email-error" : undefined} value={fields.email} onChange={(event) => setFields({ ...fields, email: event.target.value })} />
+              <FieldError name="email" errors={fieldErrors} />
+            </label>
+            <label className={styles.field} htmlFor="mobile"><span>Mobile number</span>
+              <input id="mobile" required autoComplete="tel" inputMode="tel" aria-invalid={Boolean(fieldErrors.mobile)} aria-describedby={fieldErrors.mobile ? "mobile-error" : "mobile-hint"} value={fields.mobile} onChange={(event) => setFields({ ...fields, mobile: event.target.value })} />
+              <p className={styles.copy} id="mobile-hint">Australian mobile, such as 0412 345 678.</p>
+              <FieldError name="mobile" errors={fieldErrors} />
+            </label>
+            <label className={styles.field} htmlFor="addressLine1"><span>Street address</span>
+              <input id="addressLine1" required autoComplete="address-line1" aria-invalid={Boolean(fieldErrors.addressLine1)} aria-describedby={fieldErrors.addressLine1 ? "addressLine1-error" : undefined} value={fields.addressLine1} onChange={(event) => setFields({ ...fields, addressLine1: event.target.value })} />
+              <FieldError name="addressLine1" errors={fieldErrors} />
+            </label>
+            <label className={styles.field} htmlFor="addressLine2"><span>Address line 2, if you have one</span>
+              <input id="addressLine2" autoComplete="address-line2" aria-invalid={Boolean(fieldErrors.addressLine2)} aria-describedby={fieldErrors.addressLine2 ? "addressLine2-error" : undefined} value={fields.addressLine2} onChange={(event) => setFields({ ...fields, addressLine2: event.target.value })} />
+              <FieldError name="addressLine2" errors={fieldErrors} />
+            </label>
+            <div className={styles.pair}>
+              <label className={styles.field} htmlFor="suburb"><span>Suburb</span>
+                <input id="suburb" required autoComplete="address-level2" aria-invalid={Boolean(fieldErrors.suburb)} aria-describedby={fieldErrors.suburb ? "suburb-error" : undefined} value={fields.suburb} onChange={(event) => setFields({ ...fields, suburb: event.target.value })} />
+                <FieldError name="suburb" errors={fieldErrors} />
+              </label>
+              <label className={styles.field} htmlFor="state"><span>State</span>
+                <select id="state" value={fields.state} aria-invalid={Boolean(fieldErrors.state)} aria-describedby={fieldErrors.state ? "state-error" : undefined} onChange={(event) => setFields({ ...fields, state: event.target.value })}>
+                  {STATES.map((state) => <option key={state}>{state}</option>)}
+                </select>
+                <FieldError name="state" errors={fieldErrors} />
+              </label>
+            </div>
+            <label className={styles.field} htmlFor="postcode"><span>Postcode</span>
+              <input id="postcode" required inputMode="numeric" autoComplete="postal-code" aria-invalid={Boolean(fieldErrors.postcode)} aria-describedby={fieldErrors.postcode ? "postcode-error" : undefined} value={fields.postcode} onChange={(event) => setFields({ ...fields, postcode: event.target.value })} />
+              <FieldError name="postcode" errors={fieldErrors} />
+            </label>
+            <label className={styles.field}><span>Country</span>
+              <input readOnly value="Australia" />
+            </label>
+          </section>
+
+          <section id="repayment-date" className={styles.card}>
+            <h2>Payment details</h2>
+            <label className={styles.field}>
+              <span>First weekly payment date</span>
+              <input id="firstPaymentDate" readOnly value={displayDate(quote.firstWeeklyDebitDate)} aria-invalid={Boolean(fieldErrors.firstPaymentDate)} aria-describedby={fieldErrors.firstPaymentDate ? "firstPaymentDate-error" : undefined} />
+              <FieldError name="firstPaymentDate" errors={fieldErrors} />
+            </label>
+            <p className={styles.copy}>
+              This date is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. It is {displayDate(quote.firstWeeklyDebitDate)} if you sign on {displayDate(quote.signingDate)}.
+            </p>
+          </section>
+
+          <section id="agreements" className={styles.card}>
+            <h2>Agreements</h2>
+            <details>
+              <summary>Academy Australia Student Agreement {ACADEMYAU_AGREEMENT_VERSION}</summary>
+              <IsolatedHtml html={ACADEMYAU_AGREEMENT_HTML} />
+            </details>
+            <p className={styles.copy}>
+              StudentPay Payment Plan Agreement {quote.agreements.paymentPlan}. The personalised plan is prepared from the course, price and date on this page before you sign.
+            </p>
+            <p className={styles.copy}>
+              <a href="https://www.studentpay.com.au/ddr-service-agreement">Direct Debit Service Agreement {quote.agreements.directDebit}</a>
+            </p>
+            {planHtml ? (
+              <details open>
+                <summary>Your payment plan</summary>
+                <IsolatedHtml html={planHtml} />
+              </details>
+            ) : null}
+          </section>
+
+          <section id="bank-authorisation" className={styles.card}>
+            <h2>Bank authorisation</h2>
+            {documentHash ? (
+              <>
+                <p className={styles.copy}>The account number is tokenised in this browser and is not stored on this page. No debit is collected on this step.</p>
+                {captureKey
+                  ? <BankSourceCapture ref={captureRef} publishableKey={captureKey} />
+                  : <p className={styles.copy}>Secure bank capture is available on the live Academy checkout. This preview does not collect bank details or create a payment.</p>}
+                <div className={styles.consent}>
+                  <label>
+                    <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                    I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.
+                  </label>
+                </div>
+              </>
+            ) : (
+              <p className={styles.copy}>Bank authorisation opens after the payment plan is reviewed. Nothing is debited before you sign.</p>
+            )}
+          </section>
+
+          {message ? <p className={styles.error} role="alert">{message}</p> : null}
+          <button className={styles.button} type="submit" disabled={busy || (Boolean(documentHash) && (!accepted || !captureKey))}>
+            {documentHash ? "Sign and submit" : "Review payment plan"}
+          </button>
+        </form>
+
+        <aside className={styles.summary} aria-label="Course and repayment summary">
+          <p>Academy Australia</p>
+          <h1>{quote.courseName}</h1>
+          <p className={styles.price}>{weekly}/week</p>
+          <dl>
+            <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
+            <div><dt>Upfront payment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+            <div><dt>Weekly repayments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+            <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div>
+            <div><dt>First weekly debit</dt><dd>{displayDate(quote.firstWeeklyDebitDate)}</dd></div>
+          </dl>
+          <p className={styles.copy}>These amounts come from the current Academy price. A debit does not start until the student submits this enrolment and StudentPay confirms it.</p>
+          <Link href="/providers/academy-australia/courses">Back to courses</Link>
+        </aside>
+    </CheckoutShell>
+  );
+}
+
+function CheckoutShell({
+  children,
+  productionHost,
+}: {
+  children: ReactNode;
+  productionHost: boolean;
+}) {
+  return (
+    <div className={styles.page} data-provider="academy-australia" data-shared-au-checkout="">
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <Link href="/providers/academy-australia/courses" aria-label="Academy Australia courses">
+            <Image
+              src="/providers/academy-australia/academy-australia-logo.png"
+              alt="Academy Australia"
+              width={240}
+              height={78}
+              className={styles.logo}
+              priority
+            />
+          </Link>
+          <p className={styles.powered}>
+            <Image src="/studentpay/studentpay-logo.png" alt="" width={96} height={24} className={styles.poweredMark} />
+            <span>Powered by StudentPay</span>
+          </p>
+        </div>
+      </header>
+      <div className={styles.layout}>
+        {productionHost ? null : (
+          <p className={styles.previewNote} role="note">
+            Preview of the shared Australian enrolment checkout. Academy links on www.academyaustralia.com are unchanged. This preview does not create an enrolment or a payment.
+          </p>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}

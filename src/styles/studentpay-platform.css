@@ -54,6 +54,10 @@
 
 /* Header */
 
+body:has([data-shared-au-checkout]) :is(.platform-header, .platform-footer) {
+  display: none;
+}
+
 .sp-site-header {
   position: sticky;
   top: 0;

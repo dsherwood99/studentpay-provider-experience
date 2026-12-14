@@ -46,4 +46,5 @@ export type CatalogueCourseView = {
   upfrontCents: number;
   recurringCents: number;
   recurringCount: number;
+  checkoutPath?: string;
 };

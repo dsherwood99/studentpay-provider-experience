@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuDemoNotice } from "@/components/au-enrolment/AuDemoNotice";
+import { AuCatalogueCourseCard } from "@/components/courses/AuCatalogueCourseCard";
 import { CatalogueCourseCard } from "@/components/courses/CatalogueCourseCard";
 import { CatalogueUnavailable } from "@/components/courses/CatalogueUnavailable";
 import { CourseCard } from "@/components/courses/CourseCard";
@@ -11,6 +12,7 @@ import {
   ACADEMY_AU_PLAN_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
+import { listAcademyAuCourses } from "@/lib/au-enrolment/academy-course-list";
 import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { listCatalogueCourses } from "@/lib/provider-experience/catalogue-server";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
@@ -37,6 +39,16 @@ export default async function CourseCataloguePage({
   }
 
   const catalogueMode = isCatalogueProvider(provider);
+  const academyList = provider.slug === "academy-australia"
+    ? await listAcademyAuCourses()
+    : { status: "skipped" as const };
+
+  if (academyList.status === "unavailable") {
+    return (
+      <CatalogueUnavailable provider={provider} code="catalogue_unavailable" />
+    );
+  }
+
   const catalogueLoad = catalogueMode
     ? await listCatalogueCourses(provider)
     : null;
@@ -52,10 +64,14 @@ export default async function CourseCataloguePage({
   const legacyCourses = catalogueMode
     ? []
     : getCoursesByProvider(provider.code);
-  const courseCount = catalogueMode
-    ? catalogueCourses.length
-    : legacyCourses.length;
-  const academyMarkets = provider.slug === "academy-australia" && !catalogueMode;
+  const academyCourses = academyList.status === "ready" ? academyList.courses : [];
+  const academySalesforce = academyList.status === "ready";
+  const academyMarkets = provider.slug === "academy-australia" && !catalogueMode && !academySalesforce;
+  const courseCount = academySalesforce
+    ? academyCourses.length
+    : catalogueMode
+      ? catalogueCourses.length
+      : legacyCourses.length;
 
   return (
     <div className="course-catalogue-page">
@@ -74,7 +90,7 @@ export default async function CourseCataloguePage({
             <h1>Find the right course for your future.</h1>
 
             <p>
-              {catalogueMode
+              {catalogueMode || academySalesforce
                 ? `Explore current ${provider.name} courses and payment plans.`
                 : academyMarkets
                   ? "Australia and New Zealand each have one payment plan. The other pages are sample course pages."
@@ -88,7 +104,16 @@ export default async function CourseCataloguePage({
 
       <section className="course-catalogue-content">
         <div className="page-shell">
-          {academyMarkets ? (
+          {academySalesforce ? (
+            <div className="course-catalogue-toolbar">
+              <div>
+                <strong>
+                  {courseCount} {courseCount === 1 ? "course" : "courses"}
+                </strong>
+                <span>Prices are the current Academy Australia payment plans.</span>
+              </div>
+            </div>
+          ) : academyMarkets ? (
             <div className="au-plan-list">
               <article className="au-plan-card">
                 <p className="au-plan-card__kicker">Australia</p>
@@ -133,7 +158,11 @@ export default async function CourseCataloguePage({
           ) : null}
 
           <div className="course-grid">
-            {catalogueMode
+            {academySalesforce
+              ? academyCourses.map((course) => (
+                  <AuCatalogueCourseCard key={course.code} course={course} />
+                ))
+              : catalogueMode
               ? catalogueCourses.map((course) => (
                   <CatalogueCourseCard
                     key={course.code}

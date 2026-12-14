@@ -15,7 +15,7 @@ export function CatalogueCourseCard({
   course,
   providerSlug,
 }: CatalogueCourseCardProps) {
-  const href = `/providers/${providerSlug}/courses/${course.slug}`;
+  const href = course.checkoutPath || `/providers/${providerSlug}/courses/${course.slug}`;
 
   return (
     <article className="course-card">

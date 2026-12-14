@@ -1,0 +1,57 @@
+const PREFIX = "/academy-australia/";
+const BRIDAL = "/academy-australia/bridal-freelancer-bundle";
+
+/** Salesforce catalogue slugs. The bridal bundle keeps its existing path. */
+export function academyCatalogueCoursePath(coursePath: string): string | null {
+  const clean = String(coursePath || "").split("?")[0].split("#")[0];
+  if (clean === BRIDAL || !clean.startsWith(PREFIX)) return null;
+  const slug = clean.slice(PREFIX.length);
+  if (!/^[a-z0-9-]{3,80}$/.test(slug) || slug.includes("--")) return null;
+  return clean;
+}
+
+export function academyCatalogueSlug(coursePath: string): string | null {
+  const path = academyCatalogueCoursePath(coursePath);
+  return path ? path.slice(PREFIX.length) : null;
+}
+
+type ListedCourse = {
+  slug?: string;
+  checkoutPath?: string;
+  courseCode?: string;
+  courseName?: string;
+  kitIncluded?: boolean;
+  kitLabel?: string;
+  schedule?: {
+    coursePriceCents?: number;
+    upfrontPaymentCents?: number;
+    weeklyAmountCents?: number;
+    numberOfInstallments?: number;
+  };
+};
+
+export function toAcademyCatalogueView(course: ListedCourse) {
+  const slug = String(course.slug || "");
+  const checkoutPath = String(course.checkoutPath || "");
+
+  if (!/^[a-z0-9-]{3,80}$/.test(slug) || checkoutPath !== `/enrol/academy-australia-au/${slug}`) {
+    return null;
+  }
+
+  return {
+    providerCode: "ACADEMYAU",
+    code: String(course.courseCode || ""),
+    slug,
+    title: String(course.courseName || ""),
+    status: "active",
+    currency: "AUD",
+    kitIncluded: course.kitIncluded === true,
+    kitDisclosure: String(course.kitLabel || ""),
+    frequency: "weekly" as const,
+    coursePriceCents: Number(course.schedule?.coursePriceCents || 0),
+    upfrontCents: Number(course.schedule?.upfrontPaymentCents || 0),
+    recurringCents: Number(course.schedule?.weeklyAmountCents || 0),
+    recurringCount: Number(course.schedule?.numberOfInstallments || 0),
+    checkoutPath,
+  };
+}

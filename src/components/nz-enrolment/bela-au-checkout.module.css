@@ -37,6 +37,45 @@
   border-top: 3px solid var(--checkout-accent);
 }
 
+.page[data-provider="academy-australia"] {
+  --checkout-background: #fef8f4;
+  --checkout-ink: #3d3d3d;
+  --checkout-muted: #6b6b6b;
+  --checkout-action: #ef5865;
+  --checkout-accent: #ef5865;
+  --checkout-body-font: var(--font-academy-sans), "Segoe UI", sans-serif;
+  --checkout-heading-font: var(--font-academy-sans), "Segoe UI", sans-serif;
+}
+
+.page[data-provider="academy-australia"] .summary {
+  border-top: 3px solid var(--checkout-accent);
+}
+
+.page[data-provider="academy-australia"] .button {
+  background: var(--checkout-action);
+}
+
+.previewNote {
+  grid-column: 1 / -1;
+}
+
+.previewNote,
+.recoveryNote {
+  margin: 0;
+  border: 1px solid #e6e6e6;
+  border-radius: 16px;
+  background: #ffffff;
+  padding: 16px;
+  color: var(--checkout-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"] {
+  border-color: #7a2e24;
+}
+
 .header {
   background: #ffffff;
   border-bottom: 1px solid #e6e6e6;
