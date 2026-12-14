@@ -259,6 +259,7 @@ export function AcademyLiveCheckout({
         if (!saved) return;
         const parsed = JSON.parse(saved) as {
           idempotencyKey?: string;
+          method?: "payment_plan" | "pay_in_full";
           enrolmentId?: string;
           recoveryToken?: string;
           documentHash?: string;
@@ -266,11 +267,13 @@ export function AcademyLiveCheckout({
           selectedDate?: string;
           fields?: typeof fields;
         };
+        if (parsed.method === "pay_in_full" || parsed.method === "payment_plan") setMethod(parsed.method);
+        const restorePlan = parsed.method !== "pay_in_full";
         if (parsed.idempotencyKey) setIdempotencyKey(parsed.idempotencyKey);
-        if (parsed.enrolmentId) setEnrolmentId(parsed.enrolmentId);
-        if (parsed.recoveryToken) setRecoveryToken(parsed.recoveryToken);
-        if (parsed.documentHash) setDocumentHash(parsed.documentHash);
-        if (parsed.planHtml) setPlanHtml(parsed.planHtml);
+        if (restorePlan && parsed.enrolmentId) setEnrolmentId(parsed.enrolmentId);
+        if (restorePlan && parsed.recoveryToken) setRecoveryToken(parsed.recoveryToken);
+        if (restorePlan && parsed.documentHash) setDocumentHash(parsed.documentHash);
+        if (restorePlan && parsed.planHtml) setPlanHtml(parsed.planHtml);
         if (parsed.selectedDate && selectedDateAllowed(parsed.selectedDate, body)) {
           setSelectedDate(parsed.selectedDate);
         }
@@ -300,6 +303,7 @@ export function AcademyLiveCheckout({
     if (!quote) return;
     sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
       idempotencyKey,
+      method,
       enrolmentId: next.enrolmentId ?? enrolmentId,
       recoveryToken: next.recoveryToken ?? recoveryToken,
       documentHash: next.documentHash ?? documentHash,
@@ -511,7 +515,21 @@ export function AcademyLiveCheckout({
     setPlanHtml(cleared.planHtml);
     setAccepted(cleared.accepted);
     setMessage(cleared.message);
+    setEnrolmentId(cleared.enrolmentId);
+    setRecoveryToken(cleared.recoveryToken);
     setOpenDoc(null);
+    if (quote) {
+      sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
+        idempotencyKey,
+        method: next,
+        enrolmentId: "",
+        recoveryToken: "",
+        documentHash: "",
+        planHtml: "",
+        selectedDate,
+        fields,
+      }));
+    }
   }
 
   async function paySandbox() {
@@ -598,7 +616,7 @@ export function AcademyLiveCheckout({
             </fieldset>
           </section>
 
-          {enrolmentId ? (
+          {enrolmentId && !payingInFull ? (
             <p className={styles.recoveryNote} role="status">
               This checkout was restored. Continuing uses the same enrolment and does not create a second plan.
             </p>

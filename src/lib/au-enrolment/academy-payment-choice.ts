@@ -50,5 +50,7 @@ export function clearedCheckoutForMethodChange() {
     planHtml: "",
     accepted: false,
     message: "",
+    enrolmentId: "",
+    recoveryToken: "",
   };
 }

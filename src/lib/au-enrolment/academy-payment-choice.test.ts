@@ -46,5 +46,7 @@ test("changing payment method clears the prepared plan and consent", () => {
     planHtml: "",
     accepted: false,
     message: "",
+    enrolmentId: "",
+    recoveryToken: "",
   });
 });
