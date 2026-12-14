@@ -46,11 +46,11 @@ function checkoutHost(request: Request) {
 }
 
 function enrolmentBody(body: Record<string, unknown>, coursePath: string) {
-  const forwarded = { ...body, coursePath };
-  delete forwarded.host;
-  delete forwarded.checkoutHost;
-  delete forwarded.provider;
-  delete forwarded.providerCode;
+  const forwarded: Record<string, unknown> = { coursePath };
+  for (const [key, value] of Object.entries(body)) {
+    if (key === "host" || key === "checkoutHost" || key === "provider" || key === "providerCode" || key === "coursePath") continue;
+    forwarded[key] = value;
+  }
   return forwarded;
 }
 
