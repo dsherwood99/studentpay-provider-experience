@@ -4,17 +4,28 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BankSourceCapture, type BankCaptureHandle } from "@/components/academy/BankSourceCapture";
+import { getProviderBySlug } from "@/config/providers";
 import {
   ACADEMYAU_AGREEMENT_HASH,
-  ACADEMYAU_AGREEMENT_HTML,
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
 type Quote = {
   ok: true;
+  provider?: {
+    code: string;
+    name: string;
+    logoUrl?: string;
+    listingPath: string;
+    checkoutSegment: string;
+    colours: { background: string; text: string; primary: string; accent: string };
+  };
+  liveCapture?: boolean;
   coursePath: string;
   courseName: string;
+  agreementTitle?: string;
+  agreementHtml?: string;
   kitLabel: string;
   schedule: {
     coursePriceCents: number;
@@ -125,7 +136,13 @@ function storageKey(coursePath: string) {
   return `academy-live:${coursePath}`;
 }
 
-export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
+export function AcademyLiveCheckout({
+  courseSlug,
+  expectedSegment = "academy-australia-au",
+}: {
+  courseSlug: string;
+  expectedSegment?: string;
+}) {
   const captureRef = useRef<BankCaptureHandle>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState("");
@@ -164,9 +181,14 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
           setQuoteError(body.message || "The course price could not be confirmed. Nothing was submitted.");
           return;
         }
+        if (!body.provider || body.provider.checkoutSegment !== expectedSegment || !body.agreementHtml) {
+          setQuoteError("This course is not available on this address. Nothing was submitted.");
+          return;
+        }
         if (
-          body.agreements.provider.version !== ACADEMYAU_AGREEMENT_VERSION ||
-          body.agreements.provider.documentHash !== ACADEMYAU_AGREEMENT_HASH
+          body.provider.code === "ACADEMYAU" &&
+          (body.agreements.provider.version !== ACADEMYAU_AGREEMENT_VERSION ||
+            body.agreements.provider.documentHash !== ACADEMYAU_AGREEMENT_HASH)
         ) {
           setQuoteError("The agreement on this page does not match the approved Academy agreement. Nothing was submitted.");
           return;
@@ -201,7 +223,7 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [courseSlug]);
+  }, [courseSlug, expectedSegment]);
 
   function remember(next: {
     enrolmentId?: string;
@@ -260,9 +282,11 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
       setMessage("Check the fields marked below. Nothing was submitted.");
       return;
     }
-    if (typeof window !== "undefined" && window.location.hostname !== "www.academyaustralia.com" && window.location.hostname !== "academyaustralia.com") {
+    const hostname = typeof window === "undefined" ? "" : window.location.hostname;
+    const liveHost = quote.liveCapture === true && (hostname === "www.academyaustralia.com" || hostname === "academyaustralia.com");
+    if (!liveHost) {
       setFieldErrors({});
-      setMessage("This preview does not create an enrolment. The live Academy checkout is unchanged.");
+      setMessage("This preview does not create an enrolment. The live checkout is unchanged.");
       return;
     }
     setBusy(true);
@@ -331,15 +355,32 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
   }
 
   const host = typeof window === "undefined" ? null : window.location.hostname;
-  const productionHost = host == null || host === "www.academyaustralia.com" || host === "academyaustralia.com";
+  const productionHost = host == null || (
+    quote?.liveCapture === true &&
+    (host === "www.academyaustralia.com" || host === "academyaustralia.com")
+  );
+  const providerName = quote?.provider?.name || "Academy Australia";
+  const listingPath = quote?.provider?.listingPath || "/providers/academy-australia/courses";
+  const supportEmail = quote?.provider?.code === "ACADEMYAU"
+    ? getProviderBySlug("academy-australia")?.supportEmail
+    : "";
+  const academyBrand = quote?.provider?.code === "ACADEMYAU" || (!quote && expectedSegment === "academy-australia-au");
+  const shell = {
+    productionHost,
+    providerName,
+    listingPath,
+    logoUrl: quote?.provider?.logoUrl || (academyBrand ? "/providers/academy-australia/academy-australia-logo.png" : ""),
+    colours: quote?.provider?.colours,
+    academy: academyBrand,
+  };
 
   if (quoteError) {
     return (
-      <CheckoutShell productionHost={productionHost}>
+      <CheckoutShell {...shell}>
         <section className={styles.card}>
           <h1>This course is not available</h1>
           <p className={styles.copy}>{quoteError}</p>
-          <Link href="/providers/academy-australia/courses">Back to courses</Link>
+          <Link href={listingPath}>Back to courses</Link>
         </section>
       </CheckoutShell>
     );
@@ -347,7 +388,7 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
 
   if (!quote) {
     return (
-      <CheckoutShell productionHost={productionHost}>
+      <CheckoutShell {...shell}>
         <p className={styles.copy}>Loading the course price.</p>
       </CheckoutShell>
     );
@@ -355,7 +396,7 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
 
   if (done) {
     return (
-      <CheckoutShell productionHost={productionHost}>
+      <CheckoutShell {...shell}>
         <section className={styles.card}>
           <h1>Enrolment received</h1>
           <p className={styles.copy}>{done.message || "Your enrolment was received. No second plan is created if you return to this page."}</p>
@@ -376,7 +417,7 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
     : "";
 
   return (
-    <CheckoutShell productionHost={productionHost}>
+    <CheckoutShell {...shell}>
         <form
           className={styles.formColumn}
           onSubmit={(event) => {
@@ -470,8 +511,8 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
           <section id="agreements" className={styles.card}>
             <h2>Agreements</h2>
             <details>
-              <summary>Academy Australia Student Agreement {ACADEMYAU_AGREEMENT_VERSION}</summary>
-              <IsolatedHtml html={ACADEMYAU_AGREEMENT_HTML} />
+              <summary>{quote.agreementTitle || `${providerName} Student Agreement`} {quote.agreements.provider.version}</summary>
+              <IsolatedHtml html={quote.agreementHtml || ""} />
             </details>
             <p className={styles.copy}>
               StudentPay Payment Plan Agreement {quote.agreements.paymentPlan}. The personalised plan is prepared from the course, price and date on this page before you sign.
@@ -494,7 +535,7 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
                 <p className={styles.copy}>The account number is tokenised in this browser and is not stored on this page. No debit is collected on this step.</p>
                 {captureKey
                   ? <BankSourceCapture ref={captureRef} publishableKey={captureKey} />
-                  : <p className={styles.copy}>Secure bank capture is available on the live Academy checkout. This preview does not collect bank details or create a payment.</p>}
+                  : <p className={styles.copy}>Secure bank capture is available on the live checkout. This preview does not collect bank details or create a payment.</p>}
                 <div className={styles.consent}>
                   <label>
                     <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
@@ -514,7 +555,7 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
         </form>
 
         <aside className={styles.summary} aria-label="Course and repayment summary">
-          <p>Academy Australia</p>
+          <p>{providerName}</p>
           <h1>{quote.courseName}</h1>
           <p className={styles.price}>{weekly}/week</p>
           <dl>
@@ -524,8 +565,9 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
             <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div>
             <div><dt>First weekly debit</dt><dd>{displayDate(quote.firstWeeklyDebitDate)}</dd></div>
           </dl>
-          <p className={styles.copy}>These amounts come from the current Academy price. A debit does not start until the student submits this enrolment and StudentPay confirms it.</p>
-          <Link href="/providers/academy-australia/courses">Back to courses</Link>
+          <p className={styles.copy}>These amounts come from the current {providerName} price. A debit does not start until the student submits this enrolment and StudentPay confirms it.</p>
+          {supportEmail ? <p className={styles.copy}><a href={`mailto:${supportEmail}`}>{supportEmail}</a></p> : null}
+          <Link href={listingPath}>Back to courses</Link>
         </aside>
     </CheckoutShell>
   );
@@ -534,23 +576,48 @@ export function AcademyLiveCheckout({ courseSlug }: { courseSlug: string }) {
 function CheckoutShell({
   children,
   productionHost,
+  providerName,
+  listingPath,
+  logoUrl,
+  colours,
+  academy,
 }: {
   children: ReactNode;
   productionHost: boolean;
+  providerName: string;
+  listingPath: string;
+  logoUrl?: string;
+  colours?: { background: string; text: string; primary: string; accent: string };
+  academy: boolean;
 }) {
   return (
-    <div className={styles.page} data-provider="academy-australia" data-shared-au-checkout="">
+    <div
+      className={styles.page}
+      data-provider={academy ? "academy-australia" : "hosted-au"}
+      data-shared-au-checkout=""
+      style={colours ? {
+        "--checkout-background": colours.background,
+        "--checkout-ink": colours.text,
+        "--checkout-muted": colours.text,
+        "--checkout-action": colours.primary,
+        "--checkout-accent": colours.accent,
+      } as React.CSSProperties : undefined}
+    >
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link href="/providers/academy-australia/courses" aria-label="Academy Australia courses">
-            <Image
-              src="/providers/academy-australia/academy-australia-logo.png"
-              alt="Academy Australia"
-              width={240}
-              height={78}
-              className={styles.logo}
-              priority
-            />
+          <Link href={listingPath} aria-label={`${providerName} courses`}>
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt={providerName}
+                width={240}
+                height={78}
+                className={styles.logo}
+                priority
+              />
+            ) : (
+              <span className={styles.brandName}>{providerName}</span>
+            )}
           </Link>
           <p className={styles.powered}>
             <Image src="/studentpay/studentpay-logo.png" alt="" width={96} height={24} className={styles.poweredMark} />

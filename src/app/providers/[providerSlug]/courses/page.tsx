@@ -12,7 +12,7 @@ import {
   ACADEMY_AU_PLAN_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
-import { listAcademyAuCourses } from "@/lib/au-enrolment/academy-course-list";
+import { listHostedAuCourses } from "@/lib/au-enrolment/academy-course-list";
 import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { listCatalogueCourses } from "@/lib/provider-experience/catalogue-server";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
@@ -40,8 +40,12 @@ export default async function CourseCataloguePage({
 
   const catalogueMode = isCatalogueProvider(provider);
   const academyList = provider.slug === "academy-australia"
-    ? await listAcademyAuCourses()
+    ? await listHostedAuCourses()
     : { status: "skipped" as const };
+
+  if (academyList.status === "closed" || (academyList.status === "ready" && academyList.providerCode !== "ACADEMYAU")) {
+    notFound();
+  }
 
   if (academyList.status === "unavailable") {
     return (
@@ -110,7 +114,7 @@ export default async function CourseCataloguePage({
                 <strong>
                   {courseCount} {courseCount === 1 ? "course" : "courses"}
                 </strong>
-                <span>Prices are the current Academy Australia payment plans.</span>
+                <span>Prices are the current {provider.name} payment plans.</span>
               </div>
             </div>
           ) : academyMarkets ? (

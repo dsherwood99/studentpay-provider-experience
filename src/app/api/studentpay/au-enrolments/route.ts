@@ -1,4 +1,4 @@
-import { academyCatalogueCoursePath, academyCatalogueSlug } from "@/lib/au-enrolment/academy-catalogue-path";
+import { forwardableAuCoursePath } from "@/lib/au-enrolment/academy-catalogue-path";
 
 export const runtime = "nodejs";
 
@@ -23,7 +23,9 @@ function enrolmentConfig() {
   } catch {
     host = "";
   }
-  const configured = process.env.AU_ENROLMENT_ENABLED === "true" && host === "api.studentpay.com.au" && key.length > 0;
+  const configured = process.env.AU_ENROLMENT_ENABLED === "true" && (
+    host === "api.studentpay.com.au" || host.endsWith(".vercel.app") || host === "127.0.0.1" || host === "localhost"
+  ) && key.length > 0;
   return { configured, url, key };
 }
 
@@ -38,17 +40,26 @@ function unavailable() {
   );
 }
 
+function checkoutHost(request: Request) {
+  const forwarded = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+  return forwarded.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+}
+
 export async function GET(request: Request) {
   const course = new URL(request.url).searchParams.get("course") || "";
-  const path = academyCatalogueCoursePath(`/academy-australia/${course}`);
-  if (!path) return held();
+  if (!/^[a-z0-9-]{3,80}$/.test(course) || course.includes("--")) return held();
+  const host = checkoutHost(request);
   const config = enrolmentConfig();
-  if (!config.configured) return unavailable();
+  if (!config.configured || !host) return unavailable();
   try {
     const response = await fetch(
-      `${config.url}/api/au/academy-catalogue?course=${encodeURIComponent(academyCatalogueSlug(path) || "")}`,
+      `${config.url}/api/au/provider-checkout?course=${encodeURIComponent(course)}&host=${encodeURIComponent(host)}`,
       {
-        headers: { authorization: `Bearer ${config.key}`, accept: "application/json" },
+        headers: {
+          authorization: `Bearer ${config.key}`,
+          accept: "application/json",
+          "x-studentpay-checkout-host": host,
+        },
         cache: "no-store",
       },
     );
@@ -69,10 +80,11 @@ export async function POST(request: Request) {
   } catch {
     return held();
   }
-  const path = academyCatalogueCoursePath(String(body.coursePath || ""));
+  const path = forwardableAuCoursePath(String(body.coursePath || ""));
   if (!path) return held();
+  const host = checkoutHost(request);
   const config = enrolmentConfig();
-  if (!config.configured) return unavailable();
+  if (!config.configured || !host) return unavailable();
   const idempotency = request.headers.get("idempotency-key") || "";
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(idempotency)) {
     return Response.json(
@@ -89,6 +101,7 @@ export async function POST(request: Request) {
         "idempotency-key": idempotency,
         "x-original-forwarded-for": request.headers.get("x-forwarded-for") || "",
         "x-original-user-agent": request.headers.get("user-agent") || "",
+        "x-studentpay-checkout-host": host,
         ...(request.headers.get("x-enrolment-recovery")
           ? { "x-enrolment-recovery": request.headers.get("x-enrolment-recovery") || "" }
           : {}),

@@ -1,11 +1,17 @@
+import { headers } from "next/headers";
 import type { CatalogueCourseView } from "@/types/catalogue";
 import { toAcademyCatalogueView } from "@/lib/au-enrolment/academy-catalogue-path";
-import { configuredDeploymentProviderCode } from "@/lib/provider-experience/provider-bindings";
 
-export type AcademyCourseList =
-  | { status: "skipped" }
+export type HostedCourseList =
   | { status: "unavailable" }
-  | { status: "ready"; courses: CatalogueCourseView[] };
+  | { status: "closed" }
+  | {
+      status: "ready";
+      providerCode: string;
+      providerName: string;
+      listingPath: string;
+      courses: CatalogueCourseView[];
+    };
 
 function enrolmentApi() {
   const url = (process.env.AU_ENROLMENT_API_URL || "").trim().replace(/\/$/, "");
@@ -18,43 +24,73 @@ function enrolmentApi() {
     host = "";
   }
 
-  if (process.env.AU_ENROLMENT_ENABLED !== "true" || host !== "api.studentpay.com.au" || !key) {
+  const apiHostAllowed = host === "api.studentpay.com.au" || host.endsWith(".vercel.app") || host === "127.0.0.1" || host === "localhost";
+  if (process.env.AU_ENROLMENT_ENABLED !== "true" || !key || !apiHostAllowed) {
     return null;
   }
 
   return { url, key };
 }
 
-export async function listAcademyAuCourses(): Promise<AcademyCourseList> {
-  if (configuredDeploymentProviderCode() !== "ACADEMYAU") {
-    return { status: "skipped" };
-  }
+export async function checkoutRequestHost() {
+  const listed = await headers();
+  const raw = listed.get("x-forwarded-host") || listed.get("host") || "";
+  return raw.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+}
 
+function viewFor(providerCode: string, course: Parameters<typeof toAcademyCatalogueView>[0]) {
+  const slug = String(course.slug || "");
+  const checkoutPath = String(course.checkoutPath || "");
+  const academy = providerCode === "ACADEMYAU" && checkoutPath === `/enrol/academy-australia-au/${slug}`;
+  const hosted = providerCode !== "ACADEMYAU" && checkoutPath === `/checkout/${providerCode.toLowerCase().replace(/_/g, "-")}/${slug}`;
+  if (!academy && !hosted) return null;
+  const view = toAcademyCatalogueView({ ...course, checkoutPath: `/enrol/academy-australia-au/${slug}` });
+  if (!view) return null;
+  return { ...view, providerCode, checkoutPath };
+}
+
+export async function listHostedAuCourses(): Promise<HostedCourseList> {
   const api = enrolmentApi();
+  const host = await checkoutRequestHost();
 
-  if (!api) {
+  if (!api || !host) {
     return { status: "unavailable" };
   }
 
   try {
-    const response = await fetch(`${api.url}/api/au/academy-catalogue`, {
-      headers: {
-        authorization: `Bearer ${api.key}`,
-        accept: "application/json",
+    const response = await fetch(
+      `${api.url}/api/au/provider-checkout?host=${encodeURIComponent(host)}`,
+      {
+        headers: {
+          authorization: `Bearer ${api.key}`,
+          accept: "application/json",
+          "x-studentpay-checkout-host": host,
+        },
+        cache: "no-store",
       },
-      cache: "no-store",
-    });
+    );
     const body = await response.json();
 
-    if (!response.ok || !Array.isArray(body?.courses)) {
+    if (response.status === 404 && body?.reason === "hostname_not_verified") {
+      return { status: "closed" };
+    }
+
+    if (!response.ok || !Array.isArray(body?.courses) || !body?.provider?.code) {
       return { status: "unavailable" };
     }
 
+    const providerCode = String(body.provider.code);
     const courses = body.courses
-      .map((course: Parameters<typeof toAcademyCatalogueView>[0]) => toAcademyCatalogueView(course))
+      .map((course: Parameters<typeof toAcademyCatalogueView>[0]) => viewFor(providerCode, course))
       .filter((course: CatalogueCourseView | null): course is CatalogueCourseView => course !== null);
 
-    return { status: "ready", courses };
+    return {
+      status: "ready",
+      providerCode,
+      providerName: String(body.provider.name || providerCode),
+      listingPath: String(body.provider.listingPath || "/courses"),
+      courses,
+    };
   } catch {
     return { status: "unavailable" };
   }

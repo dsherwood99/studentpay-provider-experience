@@ -91,6 +91,12 @@
   gap: 16px;
 }
 
+.brandName {
+  color: var(--checkout-ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
 .logo {
   height: 36px;
   width: auto;
