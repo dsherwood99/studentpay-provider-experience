@@ -170,7 +170,7 @@ export default async function CourseCataloguePage({
                     key={course.code}
                     course={{
                       ...course,
-                      checkoutPath: publicAcademyCheckoutHref(course.checkoutPath, requestHost),
+                      checkoutPath: publicAcademyCheckoutHref(course.checkoutPath || "", requestHost),
                     }}
                   />
                 ))
