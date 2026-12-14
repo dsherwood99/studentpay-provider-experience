@@ -19,7 +19,7 @@ function enrolmentConfig() {
   const key = (process.env.AU_ENROLMENT_API_KEY || "").trim();
   let host = "";
   try {
-    host = new URL(url).host.toLowerCase();
+    host = new URL(url).hostname.toLowerCase();
   } catch {
     host = "";
   }

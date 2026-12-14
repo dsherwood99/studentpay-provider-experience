@@ -19,7 +19,7 @@ function enrolmentApi() {
   let host = "";
 
   try {
-    host = new URL(url).host.toLowerCase();
+    host = new URL(url).hostname.toLowerCase();
   } catch {
     host = "";
   }
