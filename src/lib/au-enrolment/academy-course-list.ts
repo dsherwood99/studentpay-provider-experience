@@ -13,6 +13,18 @@ export type HostedCourseList =
       courses: CatalogueCourseView[];
     };
 
+export function hostedApiHeaders(key: string, host: string, extra: Record<string, string> = {}) {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${key}`,
+    accept: "application/json",
+    "x-studentpay-checkout-host": host,
+    ...extra,
+  };
+  const bypass = (process.env.AU_ENROLMENT_PROTECTION_BYPASS || "").trim();
+  if (bypass) headers["x-vercel-protection-bypass"] = bypass;
+  return headers;
+}
+
 function enrolmentApi() {
   const url = (process.env.AU_ENROLMENT_API_URL || "").trim().replace(/\/$/, "");
   const key = (process.env.AU_ENROLMENT_API_KEY || "").trim();
@@ -79,11 +91,7 @@ export async function listHostedAuCourses(): Promise<HostedCourseList> {
     const response = await fetch(
       `${api.url}/api/au/provider-checkout`,
       {
-        headers: {
-          authorization: `Bearer ${api.key}`,
-          accept: "application/json",
-          "x-studentpay-checkout-host": host,
-        },
+        headers: hostedApiHeaders(api.key, host),
         cache: "no-store",
       },
     );

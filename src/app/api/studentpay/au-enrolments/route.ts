@@ -1,5 +1,5 @@
 import { forwardableAuCoursePath } from "@/lib/au-enrolment/academy-catalogue-path";
-import { trustedCheckoutHostFrom } from "@/lib/au-enrolment/academy-course-list";
+import { hostedApiHeaders, trustedCheckoutHostFrom } from "@/lib/au-enrolment/academy-course-list";
 
 export const runtime = "nodejs";
 
@@ -64,11 +64,7 @@ export async function GET(request: Request) {
     const response = await fetch(
       `${config.url}/api/au/provider-checkout?course=${encodeURIComponent(course)}`,
       {
-        headers: {
-          authorization: `Bearer ${config.key}`,
-          accept: "application/json",
-          "x-studentpay-checkout-host": host,
-        },
+        headers: hostedApiHeaders(config.key, host),
         cache: "no-store",
       },
     );
@@ -105,12 +101,12 @@ export async function POST(request: Request) {
     const response = await fetch(`${config.url}/api/au/enrolments`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${config.key}`,
-        "content-type": "application/json",
-        "idempotency-key": idempotency,
-        "x-original-forwarded-for": request.headers.get("x-forwarded-for") || "",
-        "x-original-user-agent": request.headers.get("user-agent") || "",
-        "x-studentpay-checkout-host": host,
+        ...hostedApiHeaders(config.key, host, {
+          "content-type": "application/json",
+          "idempotency-key": idempotency,
+          "x-original-forwarded-for": request.headers.get("x-forwarded-for") || "",
+          "x-original-user-agent": request.headers.get("user-agent") || "",
+        }),
         ...(request.headers.get("x-enrolment-recovery")
           ? { "x-enrolment-recovery": request.headers.get("x-enrolment-recovery") || "" }
           : {}),
