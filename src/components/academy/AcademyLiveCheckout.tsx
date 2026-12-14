@@ -598,6 +598,15 @@ export function AcademyLiveCheckout({
                     <span className={styles.choiceCardBody}>One-off payment. {payInFull.label}</span>
                   </span>
                 </label>
+              ) : productionHost ? (
+                <label className={styles.choiceCard} data-choice="pay-in-full">
+                  <input type="radio" name="how-to-pay" disabled aria-describedby="pay-in-full-unavailable" />
+                  <span className={styles.choiceCardMain}>
+                    <strong>Pay in full</strong>
+                    <em>{money(quote.schedule.coursePriceCents)}</em>
+                    <span id="pay-in-full-unavailable" className={styles.choiceCardBody}>One-off payment. Currently unavailable.</span>
+                  </span>
+                </label>
               ) : null}
               <label className={styles.choiceCard} data-choice="payment-plan" data-selected={payingInFull ? undefined : "true"}>
                 <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => selectMethod("payment_plan")} />
