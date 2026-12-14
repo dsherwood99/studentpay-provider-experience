@@ -548,61 +548,85 @@ export function AcademyLiveCheckout({
 
           <section id="repayment-date" className={styles.card}>
             <h2>Payment details</h2>
-            <p className={styles.dateLabel} id="firstPaymentDate-label">First weekly payment date<Mark required /></p>
-            <p className={styles.selectedDate}><span>Selected date</span><strong>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</strong></p>
-            <NzPaymentCalendar
-              value={selectedDate || quote.firstWeeklyDebitDate}
-              window={academyFirstWeeklyWindow(quote)}
-              onChange={(value) => {
-                if (value !== (selectedDate || quote.firstWeeklyDebitDate)) {
-                  setDocumentHash("");
-                  setPlanHtml("");
-                  setAccepted(false);
-                  setMessage("The first weekly date changed. Review the payment plan again before you enrol.");
-                  const raw = sessionStorage.getItem(storageKey(quote.coursePath));
-                  const parsed = raw ? JSON.parse(raw) as Record<string, unknown> : {};
-                  sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
-                    ...parsed,
-                    idempotencyKey,
-                    selectedDate: value,
-                    documentHash: "",
-                    planHtml: "",
-                  }));
-                }
-                setSelectedDate(value);
-              }}
-            />
-            <FieldError name="firstPaymentDate" errors={fieldErrors} />
-            <p className={styles.copy}>
-              {academyFirstWeeklyWindow(quote).policy === "sydney_today_plus_2_to_15_weekdays"
-                ? `The preselected date is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. For a signing on ${displayDate(quote.signingDate)} that date is ${displayDate(quote.firstWeeklyDebitDate)}. You can choose another Monday to Friday from ${academyFirstWeeklyWindow(quote).startLabel} to ${academyFirstWeeklyWindow(quote).endLabel}.`
-                : `The preselected date is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. For a signing on ${displayDate(quote.signingDate)} that date is ${displayDate(quote.firstWeeklyDebitDate)}.`}
-            </p>
+            <p className={styles.cardIntro}>There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it.</p>
+            <div className={styles.paymentGrid}>
+              <div role="group" aria-labelledby="firstPaymentDate-label" aria-describedby="firstPaymentDate-hint firstPaymentDate-help">
+                <p className={styles.dateLabel} id="firstPaymentDate-label">First weekly payment date<Mark required /></p>
+                <p className={styles.dateHint} id="firstPaymentDate-hint">
+                  {academyFirstWeeklyWindow(quote).policy === "sydney_today_plus_2_to_15_weekdays"
+                    ? `DD/MM/YYYY. Monday to Friday from ${academyFirstWeeklyWindow(quote).startLabel} to ${academyFirstWeeklyWindow(quote).endLabel}.`
+                    : `DD/MM/YYYY. The suggested date is ${displayDate(quote.firstWeeklyDebitDate)}.`}
+                </p>
+                <p className={styles.selectedDate} aria-live="polite">
+                  <span>Selected date</span>
+                  <strong>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</strong>
+                </p>
+                <p className={styles.dateHelp} id="firstPaymentDate-help">Highlighted dates can be selected. Choose another to change this date.</p>
+                <FieldError name="firstPaymentDate" errors={fieldErrors} />
+              </div>
+              <NzPaymentCalendar
+                value={selectedDate || quote.firstWeeklyDebitDate}
+                window={academyFirstWeeklyWindow(quote)}
+                onChange={(value) => {
+                  if (value !== (selectedDate || quote.firstWeeklyDebitDate)) {
+                    setDocumentHash("");
+                    setPlanHtml("");
+                    setAccepted(false);
+                    setMessage("The first weekly date changed. Review the payment plan again before you enrol.");
+                    const raw = sessionStorage.getItem(storageKey(quote.coursePath));
+                    const parsed = raw ? JSON.parse(raw) as Record<string, unknown> : {};
+                    sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
+                      ...parsed,
+                      idempotencyKey,
+                      selectedDate: value,
+                      documentHash: "",
+                      planHtml: "",
+                    }));
+                  }
+                  setSelectedDate(value);
+                }}
+              />
+            </div>
+            <p className={styles.secureNote}>Secure payment setup powered by StudentPay.</p>
           </section>
 
           <section id="agreements" className={styles.card}>
             <h2>Agreements & consent</h2>
-            <p className={styles.copy}>Open each document before you enrol.</p>
+            <p className={styles.cardIntro}>Please review the following documents before continuing:</p>
             <div className={styles.documents}>
-              <button type="button" className={styles.document} onClick={() => setOpenDoc("plan")}>
-                StudentPay Payment Plan Agreement {quote.agreements.paymentPlan}
+              <button type="button" className={styles.document} aria-haspopup="dialog" onClick={() => setOpenDoc("plan")}>
+                <DocIcon />
+                <span className={styles.docLabel}>Payment Plan Agreement</span>
               </button>
               <a className={styles.document} href="https://www.studentpay.com.au/ddr-service-agreement" target="_blank" rel="noreferrer">
-                Direct Debit Service Agreement {quote.agreements.directDebit}
+                <DocIcon />
+                <span className={styles.docLabel}>Direct Debit Service Agreement</span>
+                <ExternalIcon />
               </a>
-              <button type="button" className={styles.document} onClick={() => setOpenDoc("student")}>
-                {quote.agreementTitle || `${providerName} Student Agreement`} {quote.agreements.provider.version}
+              <button
+                type="button"
+                className={styles.document}
+                aria-haspopup="dialog"
+                aria-label={`${quote.agreementTitle || `${providerName} Student Agreement`} ${quote.agreements.provider.version}`}
+                onClick={() => setOpenDoc("student")}
+              >
+                <DocIcon />
+                <span className={styles.docLabel}>Student Agreement</span>
               </button>
               <a className={styles.document} href="https://www.studentpay.com.au/privacy-policy" target="_blank" rel="noreferrer">
-                Privacy Policy
+                <DocIcon />
+                <span className={styles.docLabel}>Privacy Policy</span>
+                <ExternalIcon />
               </a>
             </div>
             <div className={styles.consent}>
-              <p className={styles.consentLead}>Your agreement is required.</p>
-              <label>
-                <input id="consent" type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                <span>I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.</span>
-              </label>
+              <div className={styles.consentPanel}>
+                <p className={styles.consentLead}>Your agreement is required</p>
+                <label>
+                  <input id="consent" type="checkbox" checked={accepted} aria-required="true" onChange={(event) => setAccepted(event.target.checked)} />
+                  <span>I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.</span>
+                </label>
+              </div>
             </div>
           </section>
 
@@ -654,6 +678,23 @@ export function AcademyLiveCheckout({
           <Link href={listingPath}>Back to courses</Link>
         </aside>
     </CheckoutShell>
+  );
+}
+
+function DocIcon() {
+  return (
+    <svg className={styles.docIcon} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M7 3.5h7.2L19 8.2V20.5H7z" />
+      <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M14 3.8V8.2h4.3M9 12.5h6M9 16h6" />
+    </svg>
+  );
+}
+
+function ExternalIcon() {
+  return (
+    <svg className={styles.externalIcon} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" d="M10 6h8v8M18 6 6 18" />
+    </svg>
   );
 }
 

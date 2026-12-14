@@ -681,3 +681,140 @@ button.document {
     order: -1;
   }
 }
+
+.page[data-provider="academy-australia"] .card h2 {
+  margin-bottom: 12px;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+.cardIntro {
+  margin: 0 0 12px;
+  color: var(--checkout-muted);
+  font-size: 14px;
+  line-height: 1.25rem;
+}
+
+.dateHint {
+  margin: 0 0 6px;
+  color: var(--checkout-muted);
+  font-size: 14px;
+  line-height: 1rem;
+}
+
+.secureNote {
+  margin: 12px 0 0;
+  color: var(--checkout-ink);
+  font-size: 14px;
+  line-height: 1.25rem;
+}
+
+.docIcon,
+.externalIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.docLabel {
+  min-width: 0;
+  flex: 1;
+}
+
+.page[data-provider="academy-australia"] .document {
+  min-height: 44px;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.25rem;
+}
+
+.page[data-provider="academy-australia"] .document:hover {
+  border-color: var(--checkout-accent);
+}
+
+.page[data-provider="academy-australia"] .consent {
+  margin-top: 16px;
+  padding: 16px 0 0;
+  border-top: 1px solid #e6e6e6;
+  border-radius: 0;
+  background: transparent;
+}
+
+.consentPanel {
+  border: 1px solid color-mix(in srgb, var(--checkout-accent) 48%, #ffffff);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--checkout-accent) 24%, #ffffff);
+  padding: 12px 16px;
+}
+
+.page[data-provider="academy-australia"] .consentLead {
+  margin: 0;
+  color: var(--checkout-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.page[data-provider="academy-australia"] .consentPanel label {
+  margin-top: 8px;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.25rem;
+}
+
+.page[data-provider="academy-australia"] .consentPanel input {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border: 2px solid color-mix(in srgb, var(--checkout-accent) 72%, var(--checkout-ink));
+  border-radius: 4px;
+  background: #ffffff;
+  flex: none;
+}
+
+.page[data-provider="academy-australia"] .consentPanel input:checked {
+  border-color: var(--checkout-accent);
+  background-color: var(--checkout-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='white' d='M6.2 11.2 3.4 8.4l1-1 1.8 1.8 4.4-4.4 1 1z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 14px;
+}
+
+.page[data-provider="academy-australia"] .calendarMonths {
+  grid-template-columns: minmax(0, 22rem);
+  justify-content: start;
+}
+
+.page[data-provider="academy-australia"] .calendarCard {
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.page[data-provider="academy-australia"] .calendarDay,
+.page[data-provider="academy-australia"] .calendarDaySelected {
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.page[data-provider="academy-australia"] .calendarDay {
+  color: var(--checkout-action);
+  background: color-mix(in srgb, var(--checkout-accent) 22%, #ffffff);
+  border-color: color-mix(in srgb, var(--checkout-accent) 35%, #ffffff);
+}
+
+.page[data-provider="academy-australia"] .calendarDaySelected {
+  color: #ffffff;
+  background: var(--checkout-action);
+  border-color: var(--checkout-action);
+}
+
+.page[data-provider="academy-australia"] .calendarDayQuiet {
+  background: transparent;
+  border-color: transparent;
+  color: #b9b3ae;
+}
