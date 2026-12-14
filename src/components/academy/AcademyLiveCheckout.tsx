@@ -10,7 +10,7 @@ import {
   ACADEMYAU_AGREEMENT_HASH,
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
-import { academyDateStillCurrent, academyFirstWeeklyWindow } from "@/lib/au-enrolment/academy-date";
+import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
 import { checkoutLogoSrc } from "@/lib/au-enrolment/checkout-brand";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
@@ -48,6 +48,14 @@ type Quote = {
   };
   signingDate: string;
   firstWeeklyDebitDate: string;
+  firstWeeklyWindow?: {
+    startIso?: string;
+    endIso?: string;
+    startLabel?: string;
+    endLabel?: string;
+    defaultWithinWindow?: boolean;
+    policy?: string;
+  } | null;
   agreements: {
     provider: { version: string; documentHash: string };
     paymentPlan: string;
@@ -215,7 +223,11 @@ export function AcademyLiveCheckout({
           return;
         }
         setQuote(body);
-        setSelectedDate(body.firstWeeklyDebitDate);
+        setSelectedDate((current) => (
+          current && selectedDateAllowed(current, body) && current !== body.firstWeeklyDebitDate
+            ? current
+            : body.firstWeeklyDebitDate
+        ));
         const saved = sessionStorage.getItem(storageKey(body.coursePath));
         if (!saved) return;
         const parsed = JSON.parse(saved) as {
@@ -224,6 +236,7 @@ export function AcademyLiveCheckout({
           recoveryToken?: string;
           documentHash?: string;
           planHtml?: string;
+          selectedDate?: string;
           fields?: typeof fields;
         };
         if (parsed.idempotencyKey) setIdempotencyKey(parsed.idempotencyKey);
@@ -231,6 +244,9 @@ export function AcademyLiveCheckout({
         if (parsed.recoveryToken) setRecoveryToken(parsed.recoveryToken);
         if (parsed.documentHash) setDocumentHash(parsed.documentHash);
         if (parsed.planHtml) setPlanHtml(parsed.planHtml);
+        if (parsed.selectedDate && selectedDateAllowed(parsed.selectedDate, body)) {
+          setSelectedDate(parsed.selectedDate);
+        }
         if (parsed.fields) {
           setFields((current) => ({
             ...current,
@@ -250,9 +266,10 @@ export function AcademyLiveCheckout({
   function remember(next: {
     enrolmentId?: string;
     recoveryToken?: string;
-    documentHash?: string;
-    planHtml?: string;
-  }) {
+      documentHash?: string;
+      planHtml?: string;
+      selectedDate?: string;
+    }) {
     if (!quote) return;
     sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
       idempotencyKey,
@@ -260,6 +277,7 @@ export function AcademyLiveCheckout({
       recoveryToken: next.recoveryToken ?? recoveryToken,
       documentHash: next.documentHash ?? documentHash,
       planHtml: next.planHtml ?? planHtml,
+      selectedDate: next.selectedDate ?? selectedDate,
       fields,
     }));
   }
@@ -541,20 +559,31 @@ export function AcademyLiveCheckout({
             <p className={styles.selectedDate}><span>Selected date</span><strong>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</strong></p>
             <NzPaymentCalendar
               value={selectedDate || quote.firstWeeklyDebitDate}
-              window={academyFirstWeeklyWindow(quote.firstWeeklyDebitDate)}
+              window={academyFirstWeeklyWindow(quote)}
               onChange={(value) => {
-                if (!academyDateStillCurrent(value, selectedDate || quote.firstWeeklyDebitDate)) {
+                if (value !== (selectedDate || quote.firstWeeklyDebitDate)) {
                   setDocumentHash("");
                   setPlanHtml("");
                   setAccepted(false);
                   setMessage("The first weekly date changed. Review the payment plan again before you enrol.");
+                  const raw = sessionStorage.getItem(storageKey(quote.coursePath));
+                  const parsed = raw ? JSON.parse(raw) as Record<string, unknown> : {};
+                  sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
+                    ...parsed,
+                    idempotencyKey,
+                    selectedDate: value,
+                    documentHash: "",
+                    planHtml: "",
+                  }));
                 }
                 setSelectedDate(value);
               }}
             />
             <FieldError name="firstPaymentDate" errors={fieldErrors} />
             <p className={styles.copy}>
-              The default is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. For a signing on {displayDate(quote.signingDate)} that date is {displayDate(quote.firstWeeklyDebitDate)}.
+              {academyFirstWeeklyWindow(quote).policy === "sydney_today_plus_2_to_15_weekdays"
+                ? `The preselected date is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. For a signing on ${displayDate(quote.signingDate)} that date is ${displayDate(quote.firstWeeklyDebitDate)}. You can choose another Monday to Friday from ${academyFirstWeeklyWindow(quote).startLabel} to ${academyFirstWeeklyWindow(quote).endLabel}.`
+                : `The preselected date is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. For a signing on ${displayDate(quote.signingDate)} that date is ${displayDate(quote.firstWeeklyDebitDate)}.`}
             </p>
           </section>
 
