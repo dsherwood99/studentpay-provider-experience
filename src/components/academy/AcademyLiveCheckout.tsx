@@ -672,8 +672,8 @@ function CheckoutShell({
               <Image
                 src={logoUrl}
                 alt={providerName}
-                width={240}
-                height={78}
+                width={1589}
+                height={424}
                 className={styles.logo}
                 priority
               />
