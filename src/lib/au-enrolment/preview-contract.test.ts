@@ -47,7 +47,7 @@ describe("Australian enrolment preview contract", () => {
       "2fa546b9bd9580b2373f2756e9e863f228bb087ccd7e73d1c78791a278a31175",
     );
     assert.doesNotMatch(checkout, /name="bsb"|accountNumber|BSB/);
-    assert.match(heldRoute, /academyCatalogueCoursePath/);
+    assert.match(heldRoute, /forwardableAuCoursePath/);
     assert.match(heldRoute, /if \(!path\) return held\(\)/);
     assert.match(read("lib/au-enrolment/academy-catalogue-path.ts"), /bridal-freelancer-bundle/);
     assert.doesNotMatch(heldRoute, /AU_ENROLMENT_API_KEY\s*=\s*["'][^"']+/);
