@@ -32,10 +32,25 @@ function enrolmentApi() {
   return { url, key };
 }
 
+function normaliseConnectedHost(value: string) {
+  return value.trim().toLowerCase().replace(/:\d+$/, "");
+}
+
+/**
+ * The provider follows the hostname that reached this deployment.
+ * A caller-supplied forwarding header, checkout header, or query
+ * provider is not used.
+ */
+export function trustedCheckoutHostFrom(headerList: { get(name: string): string | null }) {
+  const connected = normaliseConnectedHost(headerList.get("host") || "");
+  if (connected) return connected;
+  const forwarded = headerList.get("x-forwarded-host") || "";
+  const last = forwarded.split(",").map((part) => part.trim()).filter(Boolean).at(-1) || "";
+  return normaliseConnectedHost(last);
+}
+
 export async function checkoutRequestHost() {
-  const listed = await headers();
-  const raw = listed.get("x-forwarded-host") || listed.get("host") || "";
-  return raw.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+  return trustedCheckoutHostFrom(await headers());
 }
 
 function viewFor(providerCode: string, course: Parameters<typeof toAcademyCatalogueView>[0]) {
@@ -59,7 +74,7 @@ export async function listHostedAuCourses(): Promise<HostedCourseList> {
 
   try {
     const response = await fetch(
-      `${api.url}/api/au/provider-checkout?host=${encodeURIComponent(host)}`,
+      `${api.url}/api/au/provider-checkout`,
       {
         headers: {
           authorization: `Bearer ${api.key}`,

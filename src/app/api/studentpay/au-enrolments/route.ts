@@ -1,4 +1,5 @@
 import { forwardableAuCoursePath } from "@/lib/au-enrolment/academy-catalogue-path";
+import { trustedCheckoutHostFrom } from "@/lib/au-enrolment/academy-course-list";
 
 export const runtime = "nodejs";
 
@@ -41,8 +42,16 @@ function unavailable() {
 }
 
 function checkoutHost(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  return forwarded.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+  return trustedCheckoutHostFrom(request.headers);
+}
+
+function enrolmentBody(body: Record<string, unknown>, coursePath: string) {
+  const forwarded = { ...body, coursePath };
+  delete forwarded.host;
+  delete forwarded.checkoutHost;
+  delete forwarded.provider;
+  delete forwarded.providerCode;
+  return forwarded;
 }
 
 export async function GET(request: Request) {
@@ -53,7 +62,7 @@ export async function GET(request: Request) {
   if (!config.configured || !host) return unavailable();
   try {
     const response = await fetch(
-      `${config.url}/api/au/provider-checkout?course=${encodeURIComponent(course)}&host=${encodeURIComponent(host)}`,
+      `${config.url}/api/au/provider-checkout?course=${encodeURIComponent(course)}`,
       {
         headers: {
           authorization: `Bearer ${config.key}`,
@@ -106,7 +115,7 @@ export async function POST(request: Request) {
           ? { "x-enrolment-recovery": request.headers.get("x-enrolment-recovery") || "" }
           : {}),
       },
-      body: JSON.stringify({ ...body, coursePath: path }),
+      body: JSON.stringify(enrolmentBody(body, path)),
       cache: "no-store",
     });
     const payload = await response.json();
