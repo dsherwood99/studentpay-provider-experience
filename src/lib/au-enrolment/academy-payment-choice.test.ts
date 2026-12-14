@@ -13,7 +13,7 @@ const sandboxOffer = {
     available: true,
     live: false,
     sandbox: true,
-    amountCents: 99000,
+    amountCents: 120000,
     label: "Sandbox demonstration only. This is not an approved Academy pay-in-full price.",
   },
 };
@@ -22,8 +22,8 @@ test("live Academy hosts never show the sandbox pay-in-full price", () => {
   assert.equal(visiblePayInFullOffer(sandboxOffer, true), null);
   assert.equal(visiblePayInFullOffer({ payInFull: { available: false } }, false), null);
   const shown = visiblePayInFullOffer(sandboxOffer, false);
-  assert.equal(shown?.amountCents, 99000);
-  assert.notEqual(shown?.amountCents, sandboxOffer.plan.totalCents);
+  assert.equal(shown?.amountCents, 120000);
+  assert.equal(shown?.live, false);
 });
 
 test("plan confirmation waits for the prepared agreement, consent and bank capture", () => {

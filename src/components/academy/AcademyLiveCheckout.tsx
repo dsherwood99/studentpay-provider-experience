@@ -11,6 +11,7 @@ import {
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
+import { createPinchCardToken } from "@/lib/provider-experience/pinch-capture";
 import {
   clearedCheckoutForMethodChange,
   planConfirmationReady,
@@ -100,6 +101,11 @@ type EnrolmentResponse = {
   subscription_id?: string | null;
   processor?: string | null;
   amount_cents?: number | null;
+  confirmed?: boolean;
+  pending?: boolean;
+  declined?: boolean;
+  email_status?: string | null;
+  payment_status?: string | null;
 };
 
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "NT", "ACT"] as const;
@@ -158,6 +164,13 @@ function money(cents: number) {
   return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
 }
 
+function payNowLabel(cents: number) {
+  const amount = cents % 100 === 0
+    ? new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(cents / 100)
+    : money(cents);
+  return `Pay ${amount} & enrol`;
+}
+
 function IsolatedHtml({ html }: { html: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -213,6 +226,7 @@ export function AcademyLiveCheckout({
   });
   const [selectedDate, setSelectedDate] = useState("");
   const [method, setMethod] = useState<"payment_plan" | "pay_in_full">("payment_plan");
+  const [card, setCard] = useState({ cardholderName: "", cardNumber: "", expiry: "", cvc: "" });
   const [openDoc, setOpenDoc] = useState<null | "plan" | "student">(null);
   const [enrolmentId, setEnrolmentId] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
@@ -474,20 +488,23 @@ export function AcademyLiveCheckout({
     return (
       <CheckoutShell {...shell}>
         <section className={styles.card}>
-          <h1>{done.processor === "sandbox-one-off"
-            ? "Sandbox one-off recorded"
+          <h1>{done.processor === "pinch-card" || done.processor === "labelled-fixture"
+            ? (done.confirmed ? "Pay Now confirmed" : "Card payment pending")
             : done.activated ? "Payment plan confirmed" : "Enrolment saved"}</h1>
-          <p className={styles.copy}>{done.processor === "sandbox-one-off"
-            ? "No card was charged and no payment plan was created. Returning with the same checkout does not create a second charge."
+          <p className={styles.copy}>{done.processor === "pinch-card" || done.processor === "labelled-fixture"
+            ? (done.confirmed
+              ? "The card payment is confirmed. No payment plan or subscription was created. Returning does not charge the card again."
+              : "The card payment is pending. Confirmation and the provider email wait until Pinch confirms it. Returning does not create a second charge.")
             : done.activated
             ? "The payment plan is confirmed. Returning to this page does not create a second plan."
             : "The enrolment is saved. Activation is still pending, and no second plan is created if you return."}</p>
           <dl>
             <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id || done.payment_id}</dd></div>
+            {done.payment_id ? <div><dt>Payment</dt><dd>{done.payment_id}</dd></div> : null}
             {done.salesforce?.opportunity_id ? <div><dt>Salesforce</dt><dd>{done.salesforce.opportunity_id}</dd></div> : null}
-            {done.processor === "sandbox-one-off" ? null : <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
+            {done.processor === "pinch-card" || done.processor === "labelled-fixture" ? null : <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
           </dl>
-          {done.processor === "sandbox-one-off" ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
+          {done.processor === "pinch-card" || done.processor === "labelled-fixture" || done.activated ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
         </section>
       </CheckoutShell>
     );
@@ -532,7 +549,7 @@ export function AcademyLiveCheckout({
     }
   }
 
-  async function paySandbox() {
+  async function payNow() {
     if (!quote || !payInFull || busy) return;
     const localErrors = visibleFieldErrors(fields);
     if (Object.keys(localErrors).length > 0) {
@@ -545,24 +562,41 @@ export function AcademyLiveCheckout({
       document.getElementById("consent")?.focus();
       return;
     }
+    const cardKey = (quote.publishableKey || "").startsWith("pk_test_") ? quote.publishableKey || "" : "";
+    if (!cardKey) {
+      setMessage("Sandbox card capture is not configured on this preview. Nothing was charged.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
+      const cardToken = await createPinchCardToken({
+        publishableKey: cardKey,
+        cardholderName: card.cardholderName,
+        cardNumber: card.cardNumber,
+        expiry: card.expiry,
+        cvc: card.cvc,
+      });
       const result = await post({
-        paymentOption: "pay_in_full",
+        paymentOption: "pay_now",
         amountCents: payInFull.amountCents,
+        cardToken,
         paymentPlanAccepted: false,
         directDebitServiceAgreementAccepted: false,
       });
       if (!result) return;
-      if (result.body.ok === true && result.body.subscription_id == null && result.body.charged === false) {
+      if (result.body.declined) {
+        setMessage(result.body.message || "The card payment was declined. Nothing was enrolled.");
+        return;
+      }
+      if ((result.body.confirmed || result.body.pending) && result.body.subscription_id == null) {
         sessionStorage.removeItem(storageKey(quote.coursePath));
         setDone(result.body);
         return;
       }
-      setMessage(result.body.message || "The one-off payment was not recorded. Nothing was charged.");
-    } catch {
-      setMessage("The one-off payment was not recorded. Nothing was charged.");
+      setMessage(result.body.message || "The card payment was not completed. Nothing further was submitted.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The card payment was not completed. Nothing was charged.");
     } finally {
       setBusy(false);
     }
@@ -574,7 +608,7 @@ export function AcademyLiveCheckout({
           className={styles.formColumn}
           onSubmit={(event) => {
             event.preventDefault();
-            if (payingInFull) void paySandbox();
+            if (payingInFull) void payNow();
             else void sign();
           }}
         >
@@ -593,7 +627,7 @@ export function AcademyLiveCheckout({
                 <label className={styles.choiceCard} data-choice="pay-in-full" data-selected={payingInFull ? "true" : undefined}>
                   <input type="radio" name="how-to-pay" checked={payingInFull} onChange={() => selectMethod("pay_in_full")} />
                   <span className={styles.choiceCardMain}>
-                    <strong>Pay in full</strong>
+                    <strong>Pay Now</strong>
                     <em>{money(payInFull.amountCents || 0)}</em>
                     <span className={styles.choiceCardBody}>One-off payment. {payInFull.label}</span>
                   </span>
@@ -789,7 +823,7 @@ export function AcademyLiveCheckout({
                     onChange={(event) => setAccepted(event.target.checked)}
                   />
                   <span>{payingInFull
-                    ? "I have read the enrolment terms and privacy policy and authorise this one-off sandbox payment. This does not create a payment plan."
+                    ? "I have read the enrolment terms and privacy policy and authorise this Pay Now card payment. This does not create a payment plan."
                     : "I have read and agree to the agreements above and authorise StudentPay to administer my payment plan."}</span>
                 </label>
               </div>
@@ -798,9 +832,23 @@ export function AcademyLiveCheckout({
 
           {payingInFull ? (
             <section id="one-off-payment" className={styles.card}>
-              <h2>One-off payment</h2>
-              <p className={styles.copy}>Sandbox one-off fixture. No card is charged, and no direct debit or weekly subscription is created.</p>
+              <h2>Card payment</h2>
+              <p className={styles.copy}>The card is tokenised by Pinch in this browser. StudentPay receives a token, not the card number. This payment does not create a direct debit or weekly subscription.</p>
               <p className={styles.selectedDate}><span>Amount payable</span><strong>{money(payInFull?.amountCents || 0)}</strong></p>
+              <label className={styles.field} htmlFor="cardholderName"><span>Name on card<Mark required /></span>
+                <input id="cardholderName" autoComplete="cc-name" value={card.cardholderName} onChange={(event) => setCard({ ...card, cardholderName: event.target.value })} />
+              </label>
+              <label className={styles.field} htmlFor="cardNumber"><span>Card number<Mark required /></span>
+                <input id="cardNumber" inputMode="numeric" autoComplete="cc-number" value={card.cardNumber} onChange={(event) => setCard({ ...card, cardNumber: event.target.value })} />
+              </label>
+              <div className={styles.pair}>
+                <label className={styles.field} htmlFor="cardExpiry"><span>Expiry<Mark required /></span>
+                  <input id="cardExpiry" autoComplete="cc-exp" placeholder="MM/YY" value={card.expiry} onChange={(event) => setCard({ ...card, expiry: event.target.value })} />
+                </label>
+                <label className={styles.field} htmlFor="cardCvc"><span>CVC<Mark required /></span>
+                  <input id="cardCvc" inputMode="numeric" autoComplete="cc-csc" value={card.cvc} onChange={(event) => setCard({ ...card, cvc: event.target.value })} />
+                </label>
+              </div>
             </section>
           ) : (
             <section id="bank-authorisation" className={styles.card}>
@@ -815,8 +863,8 @@ export function AcademyLiveCheckout({
           )}
 
           {message ? <p className={message.startsWith("Payment plan prepared") ? styles.copy : styles.error} role="status">{message}</p> : null}
-          <button className={styles.button} type="submit" disabled={busy || (payingInFull ? !accepted : !planReady)}>
-            {payingInFull ? `Pay ${money(payInFull?.amountCents || 0)} sandbox demonstration` : "Confirm Enrolment & Activate Payment Plan"}
+          <button className={styles.button} type="submit" disabled={busy || (payingInFull ? !accepted || !card.cardholderName || !card.cardNumber || !card.expiry || !card.cvc : !planReady)}>
+            {payingInFull ? payNowLabel(payInFull?.amountCents || 0) : "Confirm Enrolment & Activate Payment Plan"}
           </button>
         </form>
 
@@ -839,7 +887,7 @@ export function AcademyLiveCheckout({
           {payingInFull ? (
             <>
               <p className={styles.price}>{money(payInFull?.amountCents || 0)}</p>
-              <p className={styles.priceLabel}>one-off sandbox payment</p>
+              <p className={styles.priceLabel}>Pay Now</p>
               <p className={styles.copy}>{payInFull?.label}</p>
             </>
           ) : (
