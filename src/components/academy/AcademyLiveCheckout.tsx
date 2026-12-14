@@ -4,11 +4,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BankSourceCapture, type BankCaptureHandle } from "@/components/academy/BankSourceCapture";
+import { NzPaymentCalendar } from "@/components/nz-enrolment/NzPaymentCalendar";
 import { getProviderBySlug } from "@/config/providers";
 import {
   ACADEMYAU_AGREEMENT_HASH,
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
+import { academyDateStillCurrent, academyFirstWeeklyWindow } from "@/lib/au-enrolment/academy-date";
+import { checkoutLogoSrc } from "@/lib/au-enrolment/checkout-brand";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
 const ACADEMY_LIVE_HOSTS = new Set([
@@ -137,6 +140,12 @@ function FieldError({ name, errors }: { name: string; errors: Record<string, str
   return <p className={styles.error} id={`${name}-error`}>{errors[name]}</p>;
 }
 
+function Mark({ required = false, optional = false }: { required?: boolean; optional?: boolean }) {
+  if (required) return <abbr className={styles.requiredMark} title="required"> *</abbr>;
+  if (optional) return <span className={styles.optional}> (optional)</span>;
+  return null;
+}
+
 function displayDate(iso: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
@@ -165,9 +174,11 @@ export function AcademyLiveCheckout({
     addressLine1: "",
     addressLine2: "",
     suburb: "",
-    state: "VIC",
+    state: "",
     postcode: "",
   });
+  const [selectedDate, setSelectedDate] = useState("");
+  const [openDoc, setOpenDoc] = useState<null | "plan" | "student">(null);
   const [enrolmentId, setEnrolmentId] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [recoveryToken, setRecoveryToken] = useState("");
@@ -204,6 +215,7 @@ export function AcademyLiveCheckout({
           return;
         }
         setQuote(body);
+        setSelectedDate(body.firstWeeklyDebitDate);
         const saved = sessionStorage.getItem(storageKey(body.coursePath));
         if (!saved) return;
         const parsed = JSON.parse(saved) as {
@@ -265,7 +277,7 @@ export function AcademyLiveCheckout({
         coursePath: quote.coursePath,
         ...fields,
         addressLine2: fields.addressLine2,
-        firstPaymentDate: quote.firstWeeklyDebitDate,
+        firstPaymentDate: selectedDate || quote.firstWeeklyDebitDate,
         abilityToRepay: "",
         providerAgreementVersion: quote.agreements.provider.version,
         providerAgreementHash: quote.agreements.provider.documentHash,
@@ -307,10 +319,16 @@ export function AcademyLiveCheckout({
       if (!result) return;
       const apiErrors = result.body.errors || {};
       if (Object.keys(apiErrors).length > 0) {
+        if (apiErrors.firstPaymentDate) {
+          setDocumentHash("");
+          setPlanHtml("");
+          setAccepted(false);
+        }
         showFieldErrors(apiErrors);
         setMessage("Check the fields marked below. Nothing was submitted.");
         return;
       }
+      setMessage("Payment plan prepared. It is not signed, activated, or debited. Accept the agreements, then enrol.");
       const hash = result.body.agreement?.document_hash || "";
       if (!hash || !result.body.agreement?.html) {
         setMessage(result.body.message || "The payment plan was not prepared. No plan was created.");
@@ -334,7 +352,12 @@ export function AcademyLiveCheckout({
   }
 
   async function sign() {
-    if (!quote || busy || !documentHash || !accepted) return;
+    if (!quote || busy || !documentHash) return;
+    if (!accepted) {
+      setMessage("Accept the agreements before you enrol. Nothing was submitted.");
+      document.getElementById("consent")?.focus();
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -379,7 +402,7 @@ export function AcademyLiveCheckout({
     productionHost,
     providerName,
     listingPath,
-    logoUrl: quote?.provider?.logoUrl || (academyBrand ? "/providers/academy-australia/academy-australia-logo.png" : ""),
+    logoUrl: checkoutLogoSrc(quote?.provider?.logoUrl, academyBrand ? "/providers/academy-australia/academy-australia-logo.png" : ""),
     colours: quote?.provider?.colours,
     academy: academyBrand,
   };
@@ -408,12 +431,14 @@ export function AcademyLiveCheckout({
     return (
       <CheckoutShell {...shell}>
         <section className={styles.card}>
-          <h1>Enrolment received</h1>
-          <p className={styles.copy}>{done.message || "Your enrolment was received. No second plan is created if you return to this page."}</p>
+          <h1>{done.activated ? "Payment plan confirmed" : "Enrolment saved"}</h1>
+          <p className={styles.copy}>{done.activated
+            ? "The payment plan is confirmed. Returning to this page does not create a second plan."
+            : "The enrolment is saved. Bank setup or confirmation is still pending, and no second plan is created if you return."}</p>
           <dl>
             <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id}</dd></div>
             {done.salesforce?.opportunity_id ? <div><dt>Salesforce</dt><dd>{done.salesforce.opportunity_id}</dd></div> : null}
-            <div><dt>First weekly debit</dt><dd>{displayDate(quote.firstWeeklyDebitDate)}</dd></div>
+            <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
           </dl>
           <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>
         </section>
@@ -455,127 +480,154 @@ export function AcademyLiveCheckout({
               <p className={styles.error} role="alert">Check the fields marked below. Nothing was submitted.</p>
             ) : null}
             <div className={styles.pair}>
-              <label className={styles.field} htmlFor="firstName"><span>Legal first name</span>
+              <label className={styles.field} htmlFor="firstName"><span>Legal first name<Mark required /></span>
                 <input id="firstName" required autoComplete="given-name" aria-invalid={Boolean(fieldErrors.firstName)} aria-describedby={fieldErrors.firstName ? "firstName-error" : undefined} value={fields.firstName} onChange={(event) => setFields({ ...fields, firstName: event.target.value })} />
                 <FieldError name="firstName" errors={fieldErrors} />
               </label>
-              <label className={styles.field} htmlFor="lastName"><span>Legal last name</span>
+              <label className={styles.field} htmlFor="lastName"><span>Legal last name<Mark required /></span>
                 <input id="lastName" required autoComplete="family-name" aria-invalid={Boolean(fieldErrors.lastName)} aria-describedby={fieldErrors.lastName ? "lastName-error" : undefined} value={fields.lastName} onChange={(event) => setFields({ ...fields, lastName: event.target.value })} />
                 <FieldError name="lastName" errors={fieldErrors} />
               </label>
             </div>
-            <label className={styles.field} htmlFor="dateOfBirth"><span>Date of birth</span>
+            <label className={styles.field} htmlFor="dateOfBirth"><span>Date of birth<Mark required /></span>
               <input id="dateOfBirth" required type="date" autoComplete="bday" aria-invalid={Boolean(fieldErrors.dateOfBirth)} aria-describedby={fieldErrors.dateOfBirth ? "dateOfBirth-error" : undefined} value={fields.dateOfBirth} onChange={(event) => setFields({ ...fields, dateOfBirth: event.target.value })} />
               <FieldError name="dateOfBirth" errors={fieldErrors} />
             </label>
-            <label className={styles.field} htmlFor="email"><span>Email</span>
-              <input id="email" required type="email" autoComplete="email" aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "email-error" : undefined} value={fields.email} onChange={(event) => setFields({ ...fields, email: event.target.value })} />
+            <label className={styles.field} htmlFor="email"><span>Email<Mark required /></span>
+              <input id="email" required type="email" autoComplete="email" inputMode="email" aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "email-error" : undefined} value={fields.email} onChange={(event) => setFields({ ...fields, email: event.target.value })} />
               <FieldError name="email" errors={fieldErrors} />
             </label>
-            <label className={styles.field} htmlFor="mobile"><span>Mobile number</span>
-              <input id="mobile" required autoComplete="tel" inputMode="tel" aria-invalid={Boolean(fieldErrors.mobile)} aria-describedby={fieldErrors.mobile ? "mobile-error" : "mobile-hint"} value={fields.mobile} onChange={(event) => setFields({ ...fields, mobile: event.target.value })} />
+            <label className={styles.field} htmlFor="mobile"><span>Mobile number<Mark required /></span>
+              <input id="mobile" required type="tel" autoComplete="tel" inputMode="tel" aria-invalid={Boolean(fieldErrors.mobile)} aria-describedby={fieldErrors.mobile ? "mobile-error" : "mobile-hint"} value={fields.mobile} onChange={(event) => setFields({ ...fields, mobile: event.target.value })} />
               <p className={styles.copy} id="mobile-hint">Australian mobile, such as 0412 345 678.</p>
               <FieldError name="mobile" errors={fieldErrors} />
             </label>
-            <label className={styles.field} htmlFor="addressLine1"><span>Street address</span>
+            <label className={styles.field} htmlFor="addressLine1"><span>Street address<Mark required /></span>
               <input id="addressLine1" required autoComplete="address-line1" aria-invalid={Boolean(fieldErrors.addressLine1)} aria-describedby={fieldErrors.addressLine1 ? "addressLine1-error" : undefined} value={fields.addressLine1} onChange={(event) => setFields({ ...fields, addressLine1: event.target.value })} />
               <FieldError name="addressLine1" errors={fieldErrors} />
             </label>
-            <label className={styles.field} htmlFor="addressLine2"><span>Address line 2, if you have one</span>
+            <label className={styles.field} htmlFor="addressLine2"><span>Address line 2<Mark optional /></span>
               <input id="addressLine2" autoComplete="address-line2" aria-invalid={Boolean(fieldErrors.addressLine2)} aria-describedby={fieldErrors.addressLine2 ? "addressLine2-error" : undefined} value={fields.addressLine2} onChange={(event) => setFields({ ...fields, addressLine2: event.target.value })} />
               <FieldError name="addressLine2" errors={fieldErrors} />
             </label>
             <div className={styles.pair}>
-              <label className={styles.field} htmlFor="suburb"><span>Suburb</span>
+              <label className={styles.field} htmlFor="suburb"><span>Suburb<Mark required /></span>
                 <input id="suburb" required autoComplete="address-level2" aria-invalid={Boolean(fieldErrors.suburb)} aria-describedby={fieldErrors.suburb ? "suburb-error" : undefined} value={fields.suburb} onChange={(event) => setFields({ ...fields, suburb: event.target.value })} />
                 <FieldError name="suburb" errors={fieldErrors} />
               </label>
-              <label className={styles.field} htmlFor="state"><span>State</span>
-                <select id="state" value={fields.state} aria-invalid={Boolean(fieldErrors.state)} aria-describedby={fieldErrors.state ? "state-error" : undefined} onChange={(event) => setFields({ ...fields, state: event.target.value })}>
-                  {STATES.map((state) => <option key={state}>{state}</option>)}
+              <label className={styles.field} htmlFor="state"><span>State<Mark required /></span>
+                <select id="state" required value={fields.state} autoComplete="address-level1" aria-invalid={Boolean(fieldErrors.state)} aria-describedby={fieldErrors.state ? "state-error" : undefined} onChange={(event) => setFields({ ...fields, state: event.target.value })}>
+                  <option value="">Select</option>
+                  {STATES.map((state) => <option key={state} value={state}>{state}</option>)}
                 </select>
                 <FieldError name="state" errors={fieldErrors} />
               </label>
             </div>
-            <label className={styles.field} htmlFor="postcode"><span>Postcode</span>
-              <input id="postcode" required inputMode="numeric" autoComplete="postal-code" aria-invalid={Boolean(fieldErrors.postcode)} aria-describedby={fieldErrors.postcode ? "postcode-error" : undefined} value={fields.postcode} onChange={(event) => setFields({ ...fields, postcode: event.target.value })} />
-              <FieldError name="postcode" errors={fieldErrors} />
-            </label>
-            <label className={styles.field}><span>Country</span>
-              <input readOnly value="Australia" />
-            </label>
+            <div className={styles.pair}>
+              <label className={styles.field} htmlFor="postcode"><span>Postcode<Mark required /></span>
+                <input id="postcode" required inputMode="numeric" autoComplete="postal-code" aria-invalid={Boolean(fieldErrors.postcode)} aria-describedby={fieldErrors.postcode ? "postcode-error" : undefined} value={fields.postcode} onChange={(event) => setFields({ ...fields, postcode: event.target.value })} />
+                <FieldError name="postcode" errors={fieldErrors} />
+              </label>
+              <label className={styles.field} htmlFor="country"><span>Country</span>
+                <input id="country" readOnly value="Australia" aria-describedby="country-note" />
+                <p className={styles.copy} id="country-note">Australia is fixed for this checkout.</p>
+              </label>
+            </div>
           </section>
 
           <section id="repayment-date" className={styles.card}>
             <h2>Payment details</h2>
-            <label className={styles.field}>
-              <span>First weekly payment date</span>
-              <input id="firstPaymentDate" readOnly value={displayDate(quote.firstWeeklyDebitDate)} aria-invalid={Boolean(fieldErrors.firstPaymentDate)} aria-describedby={fieldErrors.firstPaymentDate ? "firstPaymentDate-error" : undefined} />
-              <FieldError name="firstPaymentDate" errors={fieldErrors} />
-            </label>
+            <p className={styles.dateLabel} id="firstPaymentDate-label">First weekly payment date<Mark required /></p>
+            <p className={styles.selectedDate}><span>Selected date</span><strong>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</strong></p>
+            <NzPaymentCalendar
+              value={selectedDate || quote.firstWeeklyDebitDate}
+              window={academyFirstWeeklyWindow(quote.firstWeeklyDebitDate)}
+              onChange={(value) => {
+                if (!academyDateStillCurrent(value, selectedDate || quote.firstWeeklyDebitDate)) {
+                  setDocumentHash("");
+                  setPlanHtml("");
+                  setAccepted(false);
+                  setMessage("The first weekly date changed. Review the payment plan again before you enrol.");
+                }
+                setSelectedDate(value);
+              }}
+            />
+            <FieldError name="firstPaymentDate" errors={fieldErrors} />
             <p className={styles.copy}>
-              This date is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. It is {displayDate(quote.firstWeeklyDebitDate)} if you sign on {displayDate(quote.signingDate)}.
+              The default is eight calendar days after the Australia/Sydney signing date, moved to Monday when that day is a weekend. For a signing on {displayDate(quote.signingDate)} that date is {displayDate(quote.firstWeeklyDebitDate)}.
             </p>
           </section>
 
           <section id="agreements" className={styles.card}>
-            <h2>Agreements</h2>
-            <details>
-              <summary>{quote.agreementTitle || `${providerName} Student Agreement`} {quote.agreements.provider.version}</summary>
-              <IsolatedHtml html={quote.agreementHtml || ""} />
-            </details>
-            <p className={styles.copy}>
-              StudentPay Payment Plan Agreement {quote.agreements.paymentPlan}. The personalised plan is prepared from the course, price and date on this page before you sign.
-            </p>
-            <p className={styles.copy}>
-              <a href="https://www.studentpay.com.au/ddr-service-agreement">Direct Debit Service Agreement {quote.agreements.directDebit}</a>
-            </p>
-            {planHtml ? (
-              <details open>
-                <summary>Your payment plan</summary>
-                <IsolatedHtml html={planHtml} />
-              </details>
-            ) : null}
+            <h2>Agreements & consent</h2>
+            <p className={styles.copy}>Open each document before you enrol.</p>
+            <div className={styles.documents}>
+              <button type="button" className={styles.document} onClick={() => setOpenDoc("plan")}>
+                StudentPay Payment Plan Agreement {quote.agreements.paymentPlan}
+              </button>
+              <a className={styles.document} href="https://www.studentpay.com.au/ddr-service-agreement" target="_blank" rel="noreferrer">
+                Direct Debit Service Agreement {quote.agreements.directDebit}
+              </a>
+              <button type="button" className={styles.document} onClick={() => setOpenDoc("student")}>
+                {quote.agreementTitle || `${providerName} Student Agreement`} {quote.agreements.provider.version}
+              </button>
+              <a className={styles.document} href="https://www.studentpay.com.au/privacy-policy" target="_blank" rel="noreferrer">
+                Privacy Policy
+              </a>
+            </div>
+            <div className={styles.consent}>
+              <p className={styles.consentLead}>Your agreement is required.</p>
+              <label>
+                <input id="consent" type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                <span>I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.</span>
+              </label>
+            </div>
           </section>
 
           <section id="bank-authorisation" className={styles.card}>
             <h2>Bank authorisation</h2>
-            {documentHash ? (
-              <>
-                <p className={styles.copy}>The account number is tokenised in this browser and is not stored on this page. No debit is collected on this step.</p>
-                {captureKey
-                  ? <BankSourceCapture ref={captureRef} publishableKey={captureKey} />
-                  : <p className={styles.copy}>Secure bank capture is available on the live checkout. This preview does not collect bank details or create a payment.</p>}
-                <div className={styles.consent}>
-                  <label>
-                    <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                    I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.
-                  </label>
-                </div>
-              </>
-            ) : (
-              <p className={styles.copy}>Bank authorisation opens after the payment plan is reviewed. Nothing is debited before you sign.</p>
-            )}
+            <p className={styles.copy}>
+              {documentHash
+                ? "The account number is tokenised in this browser. StudentPay receives a token, not the account number. No debit is collected on this step."
+                : "Review the payment plan to open secure bank capture. Review saves a draft only. It does not sign, activate, debit, or email the provider."}
+            </p>
+            <BankSourceCapture ref={captureRef} publishableKey={captureKey} disabled={!documentHash || !captureKey} />
           </section>
 
-          {message ? <p className={styles.error} role="alert">{message}</p> : null}
-          <button className={styles.button} type="submit" disabled={busy || (Boolean(documentHash) && (!accepted || !captureKey))}>
-            {documentHash ? "Sign and submit" : "Review payment plan"}
+          {message ? <p className={message.startsWith("Payment plan prepared") ? styles.copy : styles.error} role="status">{message}</p> : null}
+          <button className={styles.button} type="submit" disabled={busy || (Boolean(documentHash) && !captureKey)}>
+            {documentHash ? "Enrol now" : "Review payment plan"}
           </button>
         </form>
 
+        {openDoc ? (
+          <div className={styles.dialogBackdrop} role="presentation" onClick={() => setOpenDoc(null)}>
+            <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={openDoc === "plan" ? "Payment plan" : "Student agreement"} onClick={(event) => event.stopPropagation()}>
+              {openDoc === "plan" ? (
+                planHtml ? <IsolatedHtml html={planHtml} /> : <p>The personalised plan is prepared from the course, price and date on this page when you review. It is not signed at that step.</p>
+              ) : (
+                <IsolatedHtml html={quote.agreementHtml || ""} />
+              )}
+              <button type="button" className={styles.dialogClose} onClick={() => setOpenDoc(null)}>Close</button>
+            </div>
+          </div>
+        ) : null}
+
         <aside className={styles.summary} aria-label="Course and repayment summary">
-          <p>{providerName}</p>
+          <p className={styles.providerName}>{providerName}</p>
           <h1>{quote.courseName}</h1>
-          <p className={styles.price}>{weekly}/week</p>
+          <p className={styles.price}>{weekly}</p>
+          <p className={styles.priceLabel}>per week</p>
           <dl>
             <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
             <div><dt>Upfront payment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
             <div><dt>Weekly repayments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
             <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div>
-            <div><dt>First weekly debit</dt><dd>{displayDate(quote.firstWeeklyDebitDate)}</dd></div>
+            <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
           </dl>
-          <p className={styles.copy}>These amounts come from the current {providerName} price. A debit does not start until the student submits this enrolment and StudentPay confirms it.</p>
+          <p className={styles.copy}>{quote.schedule.upfrontPaymentCents === 0
+            ? "There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it."
+            : "A debit does not start until you enrol and StudentPay confirms it."}</p>
           {supportEmail ? <p className={styles.copy}><a href={`mailto:${supportEmail}`}>{supportEmail}</a></p> : null}
           <Link href={listingPath}>Back to courses</Link>
         </aside>
@@ -608,7 +660,7 @@ function CheckoutShell({
       style={colours ? {
         "--checkout-background": colours.background,
         "--checkout-ink": colours.text,
-        "--checkout-muted": colours.text,
+        "--checkout-muted": "#5c534e",
         "--checkout-action": colours.primary,
         "--checkout-accent": colours.accent,
       } as React.CSSProperties : undefined}
@@ -630,7 +682,7 @@ function CheckoutShell({
             )}
           </Link>
           <p className={styles.powered}>
-            <Image src="/studentpay/studentpay-logo.png" alt="" width={96} height={24} className={styles.poweredMark} />
+            <Image src="/studentpay/studentpay-mark.jpg" alt="" width={1024} height={768} className={styles.poweredMark} />
             <span>Powered by StudentPay</span>
           </p>
         </div>
@@ -638,7 +690,7 @@ function CheckoutShell({
       <div className={styles.layout}>
         {productionHost ? null : (
           <p className={styles.previewNote} role="note">
-            Preview of the shared Australian enrolment checkout. Academy links on www.academyaustralia.com are unchanged. This preview does not create an enrolment or a payment.
+            Preview of the shared Australian enrolment checkout. This preview does not create an enrolment or a payment.
           </p>
         )}
         {children}

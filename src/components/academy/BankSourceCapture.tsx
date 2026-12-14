@@ -24,8 +24,8 @@ function tokenFrom(result: { token?: string; source_token?: string; sourceToken?
   return "";
 }
 
-export const BankSourceCapture = forwardRef<BankCaptureHandle, { publishableKey: string }>(
-  function BankSourceCapture({ publishableKey }, ref) {
+export const BankSourceCapture = forwardRef<BankCaptureHandle, { publishableKey: string; disabled?: boolean }>(
+  function BankSourceCapture({ publishableKey, disabled = false }, ref) {
     const [ready, setReady] = useState(false);
     const [failed, setFailed] = useState(false);
     const [accountName, setAccountName] = useState("");
@@ -33,6 +33,7 @@ export const BankSourceCapture = forwardRef<BankCaptureHandle, { publishableKey:
     const [accountNumber, setAccountNumber] = useState("");
 
     useEffect(() => {
+      if (disabled) return;
       if (window.Pinch?.Capture) {
         setReady(true);
         return;
@@ -43,11 +44,11 @@ export const BankSourceCapture = forwardRef<BankCaptureHandle, { publishableKey:
       script.onload = () => setReady(true);
       script.onerror = () => setFailed(true);
       document.head.appendChild(script);
-    }, []);
+    }, [disabled]);
 
     useImperativeHandle(ref, () => ({
       async tokenise() {
-        if (failed || !ready || !window.Pinch?.Capture || !publishableKey.startsWith("pk_")) {
+        if (disabled || failed || !ready || !window.Pinch?.Capture || !publishableKey.startsWith("pk_")) {
           return { ok: false, message: "Payment capture is unavailable. No plan was created." };
         }
         const name = accountName.trim();
@@ -75,21 +76,21 @@ export const BankSourceCapture = forwardRef<BankCaptureHandle, { publishableKey:
           return { ok: false, message: "The bank account was not tokenised. No plan was created." };
         }
       },
-    }), [accountName, accountNumber, bsb, failed, publishableKey, ready]);
+    }), [accountName, accountNumber, bsb, disabled, failed, publishableKey, ready]);
 
     return (
       <div className="flex flex-col gap-3">
         <label className={styles.field}>
           <span>Account name</span>
-          <input autoComplete="off" value={accountName} onChange={(event) => setAccountName(event.target.value)} />
+          <input autoComplete="off" disabled={disabled} value={accountName} onChange={(event) => setAccountName(event.target.value)} />
         </label>
         <label className={styles.field}>
           <span>BSB</span>
-          <input inputMode="numeric" autoComplete="off" value={bsb} onChange={(event) => setBsb(digits(event.target.value, 6))} />
+          <input inputMode="numeric" autoComplete="off" disabled={disabled} value={bsb} onChange={(event) => setBsb(digits(event.target.value, 6))} />
         </label>
         <label className={styles.field}>
           <span>Account number</span>
-          <input inputMode="numeric" autoComplete="off" value={accountNumber} onChange={(event) => setAccountNumber(digits(event.target.value, 9))} />
+          <input inputMode="numeric" autoComplete="off" disabled={disabled} value={accountNumber} onChange={(event) => setAccountNumber(digits(event.target.value, 9))} />
         </label>
       </div>
     );

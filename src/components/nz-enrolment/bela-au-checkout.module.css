@@ -98,9 +98,9 @@
 }
 
 .logo {
-  height: 36px;
+  height: 40px;
   width: auto;
-  max-width: 210px;
+  max-width: 280px;
   object-fit: contain;
   object-position: left center;
 }
@@ -115,9 +115,36 @@
 }
 
 .poweredMark {
-  height: 24px;
+  height: 28px;
   width: auto;
   object-fit: contain;
+}
+
+.requiredMark {
+  color: #9b3b32;
+  text-decoration: none;
+}
+
+.optional {
+  font-weight: 400;
+  color: #5c534e;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.document:focus-visible,
+.button:focus-visible,
+.calendarDay:focus-visible {
+  outline: 2px solid var(--checkout-action);
+  outline-offset: 2px;
+}
+
+button.document {
+  width: 100%;
+  background: #ffffff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .layout {
