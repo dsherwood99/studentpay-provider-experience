@@ -71,23 +71,24 @@ These still need a code release:
 
 ## Cutover order for enrol.academyaustralia.com
 
-Do not change DNS or the live site in the review run. Approve this order before any of it is done.
+API PR 89 is already live at commit `cdcc25b` on deployment `dpl_HwggHv3X6ZwbRnREuz31saX7mr4v`. The public Academy listing and Makeup quote passed after that deployment. Do not deploy the API again as part of this cutover.
 
-1. Deploy the API compatibility change from PR 89 to `api.studentpay.com.au` first. It keeps `GET /api/au/academy-catalogue` and adds `GET /api/au/provider-checkout`. Do not switch the Academy site in the same step.
-2. Immediately open `https://www.academyaustralia.com/providers/academy-australia/courses` and `https://www.academyaustralia.com/enrol/academy-australia-au/makeup-artistry-demo`. The listing must show Makeup at $1,200 and 60 × $20, and the checkout must show $1,200, $0 upfront, 60 × $20, and agreement `ACADEMYAU-AU-2026-11-16-v1`. If either page fails, promote the API back to deployment `dpl_5YbKAo5oDeu8ZajZV28vwApZScuj`.
-3. On the production Academy Provider Integration Config, set `Allowed_Domains__c` to `www.academyaustralia.com` and `academyaustralia.com`. Confirm the stored agreement still matches. Leave the catalogue and hosted enrolment flags as they are. Do not treat that domain list as permission to collect bank details.
-4. Add `enrol.academyaustralia.com` to the existing Vercel project `studentpay-academy-australia-demo`. Do not create a new project.
-5. At Cloudflare, add this record with the proxy off. It is the same CNAME target `www.academyaustralia.com` already uses. The domain was not added in this review, so the certificate is not issued yet.
+`enrol.academyaustralia.com` is attached to the existing project `studentpay-academy-australia-demo`. No second project was created. Cloudflare was not changed, so the hostname does not resolve and Vercel has not issued a certificate. The production Academy Provider Integration Config and the live `www` journey were left as they are. The live-capture binding does not include this hostname.
+
+Vercel returned this record for `enrol` itself. Use this record. Do not use the rank-2 fallback `cname.vercel-dns.com`. Turn the Cloudflare proxy off.
 
 | Type | Name | Target |
 | --- | --- | --- |
 | CNAME | enrol | 394284d8b97b7250.vercel-dns-016.com |
 
-6. Wait until Vercel shows a valid certificate for `enrol.academyaustralia.com`.
-7. In the same release that switches the site onto the shared route, add `enrol.academyaustralia.com` to `Allowed_Domains__c` and add a separate live-capture binding for provider `ACADEMYAU` and that hostname. A catalogue domain alone must not enable collection.
-8. On the new host, smoke-test the catalogue and the direct Makeup checkout. Both must show $1,200, $0 upfront, 60 × $20, and the approved agreement. `www.academyaustralia.com` must still show the same quote.
-9. Change the provider's public course links only after both hosts serve that quote.
-10. Rollback is to remove `enrol.academyaustralia.com` from the Vercel project, from `Allowed_Domains__c`, and from the live-capture binding, then point the site back at the current catalogue route. The current production site deployment is `dpl_EeaeT69B9qciESmM8S2uMZnE69o6`. Do not point the domain at a second project.
+Approve this order before any of it is done.
+
+1. Create that Cloudflare record, wait until Vercel verifies the hostname and issues TLS, and add `enrol.academyaustralia.com` to the production Academy `Allowed_Domains__c` only. Deploy site PR 63 to this same project so the hostname is resolved by the shared checkout. Do not add a live-capture binding in this step.
+2. On the new host, check the catalogue and the direct Makeup checkout. Both must show AUD $1,200, $0 upfront, 60 weekly payments of $20, kit not included, and agreement `ACADEMYAU-AU-2026-11-16-v1`. Live bank capture must stay off. `https://www.academyaustralia.com/providers/academy-australia/courses` and the direct Makeup link must still show the same quote.
+3. Add the explicit live-capture binding for provider `ACADEMYAU` and hostname `enrol.academyaustralia.com`, then confirm bank capture loads through the shared Australian Pinch integration. Do not submit an enrolment in that check.
+4. Change the provider's public course links only after the new hostname and `www.academyaustralia.com` both serve that quote.
+
+Rollback is to delete the Cloudflare record, remove `enrol.academyaustralia.com` from the Vercel project, from `Allowed_Domains__c`, and from the live-capture binding if it was added, then restore the site to deployment `dpl_EeaeT69B9qciESmM8S2uMZnE69o6`. Do not point the domain at a second project. Leave the live API on `dpl_HwggHv3X6ZwbRnREuz31saX7mr4v` unless that deployment itself is the failure. The earlier catalogue deployment is `dpl_5YbKAo5oDeu8ZajZV28vwApZScuj`.
 
 ## Onboarding checklist for the next provider
 
