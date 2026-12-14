@@ -322,13 +322,6 @@ export function AcademyLiveCheckout({
       setMessage("Check the fields marked below. Nothing was submitted.");
       return;
     }
-    const hostname = typeof window === "undefined" ? "" : window.location.hostname;
-    const liveHost = quote.liveCapture === true && academyLiveHost(hostname);
-    if (!liveHost) {
-      setFieldErrors({});
-      setMessage("This preview does not create an enrolment. The live checkout is unchanged.");
-      return;
-    }
     setBusy(true);
     setMessage("");
     setFieldErrors({});
@@ -719,7 +712,7 @@ function CheckoutShell({
       <div className={styles.layout}>
         {productionHost ? null : (
           <p className={styles.previewNote} role="note">
-            Preview of the shared Australian enrolment checkout. This preview does not create an enrolment or a payment.
+            Preview of the shared Australian enrolment checkout. Review prepares a sandbox plan only. It does not sign, activate, debit, or email the provider.
           </p>
         )}
         {children}
