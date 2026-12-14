@@ -4,8 +4,10 @@ const STAFF_REFERENCES = new Set([
 ]);
 
 export function payNowStaffHostAllowed(host: string) {
-  const value = String(host || "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
-  return value.endsWith(".vercel.app");
+  return String(host || "")
+    .split(",")
+    .map((part) => part.trim().toLowerCase().replace(/:\d+$/, ""))
+    .some((value) => value.endsWith(".vercel.app"));
 }
 
 export function payNowStaffReference(reference: string) {
