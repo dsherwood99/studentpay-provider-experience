@@ -1,19 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
-
 import { hostedApiHeaders } from "@/lib/au-enrolment/academy-course-list";
 import { payNowStaffHostAllowed, payNowStaffReference } from "@/lib/au-enrolment/pay-now-staff";
 
 export const runtime = "nodejs";
 
 function requestHosts(request: Request) {
-  return [request.headers.get("host") || "", request.headers.get("x-forwarded-host") || ""].join(",");
-}
-
-function bypassPresented(request: Request) {
-  const expected = (process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "").trim();
-  const presented = (request.headers.get("x-vercel-protection-bypass") || "").trim();
-  if (!expected || presented.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(presented), Buffer.from(expected));
+  return [request.headers.get("x-forwarded-host") || "", request.headers.get("host") || ""].join(",");
 }
 
 function hidden(gate: string) {
@@ -21,14 +12,7 @@ function hidden(gate: string) {
 }
 
 export async function POST(request: Request) {
-  if (!payNowStaffHostAllowed(requestHosts(request)) && !bypassPresented(request)) {
-    return Response.json({
-      ok: false,
-      gate: "host",
-      host: request.headers.get("host") || "",
-      forwarded: request.headers.get("x-forwarded-host") || "",
-    }, { status: 404, headers: { "cache-control": "no-store" } });
-  }
+  if (!payNowStaffHostAllowed(requestHosts(request))) return hidden("host");
   const url = (process.env.AU_ENROLMENT_API_URL || "").trim().replace(/\/$/, "");
   const key = (process.env.AU_ENROLMENT_API_KEY || "").trim();
   if (!url || !key) return hidden("config");
