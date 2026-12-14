@@ -42,11 +42,14 @@ function normaliseConnectedHost(value: string) {
  * provider is not used.
  */
 export function trustedCheckoutHostFrom(headerList: { get(name: string): string | null }) {
-  const connected = normaliseConnectedHost(headerList.get("host") || "");
-  if (connected) return connected;
   const forwarded = headerList.get("x-forwarded-host") || "";
-  const last = forwarded.split(",").map((part) => part.trim()).filter(Boolean).at(-1) || "";
-  return normaliseConnectedHost(last);
+  const platformHost = forwarded
+    .split(",")
+    .map((part) => normaliseConnectedHost(part))
+    .filter(Boolean)
+    .at(-1) || "";
+  if (platformHost) return platformHost;
+  return normaliseConnectedHost(headerList.get("host") || "");
 }
 
 export async function checkoutRequestHost() {
