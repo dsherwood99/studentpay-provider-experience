@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   clearedCheckoutForMethodChange,
   planConfirmationReady,
+  visibleLivePayNowOffer,
   visiblePayInFullOffer,
 } from "./academy-payment-choice.ts";
 
@@ -24,6 +25,23 @@ test("live Academy hosts never show the sandbox pay-in-full price", () => {
   const shown = visiblePayInFullOffer(sandboxOffer, false);
   assert.equal(shown?.amountCents, 120000);
   assert.equal(shown?.live, false);
+});
+
+test("the live host shows only the one-dollar Makeup Pay Now offer", () => {
+  const dollar = {
+    payInFull: { available: true, live: true, sandbox: false, amountCents: 100, processor: "pinch-card" },
+  };
+  assert.equal(visibleLivePayNowOffer(dollar, true)?.amountCents, 100);
+  assert.equal(visibleLivePayNowOffer(dollar, false), null);
+  assert.equal(visiblePayInFullOffer(dollar, true), null);
+  const planPrice = {
+    payInFull: { available: true, live: true, sandbox: false, amountCents: 120000, processor: "pinch-card" },
+  };
+  assert.equal(visibleLivePayNowOffer(planPrice, true), null);
+  const disabled = {
+    payInFull: { available: false, live: false, amountCents: 100, reason: "pay_now_not_enabled" },
+  };
+  assert.equal(visibleLivePayNowOffer(disabled, true), null);
 });
 
 test("plan confirmation waits for the prepared agreement, consent and bank capture", () => {

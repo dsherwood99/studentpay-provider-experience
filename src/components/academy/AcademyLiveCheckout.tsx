@@ -15,6 +15,7 @@ import { createPinchCardToken } from "@/lib/provider-experience/pinch-capture";
 import {
   clearedCheckoutForMethodChange,
   planConfirmationReady,
+  visibleLivePayNowOffer,
   visiblePayInFullOffer,
 } from "@/lib/au-enrolment/academy-payment-choice";
 import { checkoutLogoSrc } from "@/lib/au-enrolment/checkout-brand";
@@ -514,7 +515,8 @@ export function AcademyLiveCheckout({
   const captureKey = productionHost && (quote.publishableKey || "").startsWith("pk_live_")
     ? quote.publishableKey || ""
     : "";
-  const payInFull = visiblePayInFullOffer(quote.paymentMethods, productionHost);
+  const livePayNow = visibleLivePayNowOffer(quote.paymentMethods, productionHost);
+  const payInFull = livePayNow || visiblePayInFullOffer(quote.paymentMethods, productionHost);
   const payingInFull = payInFull != null && method === "pay_in_full";
   const planReady = planConfirmationReady({
     detailsValid: Object.keys(visibleFieldErrors(fields)).length === 0,
@@ -562,9 +564,13 @@ export function AcademyLiveCheckout({
       document.getElementById("consent")?.focus();
       return;
     }
-    const cardKey = (quote.publishableKey || "").startsWith("pk_test_") ? quote.publishableKey || "" : "";
+    const cardKey = livePayNow
+      ? ((quote.publishableKey || "").startsWith("pk_live_") ? quote.publishableKey || "" : "")
+      : ((quote.publishableKey || "").startsWith("pk_test_") ? quote.publishableKey || "" : "");
     if (!cardKey) {
-      setMessage("Sandbox card capture is not configured on this preview. Nothing was charged.");
+      setMessage(livePayNow
+        ? "Card capture is not available for this checkout. Nothing was charged."
+        : "Sandbox card capture is not configured on this preview. Nothing was charged.");
       return;
     }
     setBusy(true);

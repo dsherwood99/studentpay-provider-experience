@@ -18,6 +18,17 @@ export type AcademyPaymentMethods = {
   payInFull?: PayInFullOffer;
 };
 
+/** Live Pay Now is only the $1 Makeup Artistry Demo card offer. */
+export function visibleLivePayNowOffer(
+  methods: AcademyPaymentMethods | null | undefined,
+  productionHost: boolean,
+): PayInFullOffer | null {
+  const offer = methods?.payInFull;
+  if (!productionHost || !offer?.available || offer.live !== true || offer.sandbox === true) return null;
+  if (offer.amountCents !== 100 || offer.processor !== "pinch-card") return null;
+  return offer;
+}
+
 /** A sandbox demonstration is never offered on the live Academy hosts. */
 export function visiblePayInFullOffer(
   methods: AcademyPaymentMethods | null | undefined,
