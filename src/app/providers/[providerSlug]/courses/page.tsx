@@ -12,7 +12,8 @@ import {
   ACADEMY_AU_PLAN_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
-import { listHostedAuCourses } from "@/lib/au-enrolment/academy-course-list";
+import { publicAcademyCheckoutHref } from "@/lib/au-enrolment/academy-catalogue-path";
+import { checkoutRequestHost, listHostedAuCourses } from "@/lib/au-enrolment/academy-course-list";
 import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { listCatalogueCourses } from "@/lib/provider-experience/catalogue-server";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
@@ -39,6 +40,7 @@ export default async function CourseCataloguePage({
   }
 
   const catalogueMode = isCatalogueProvider(provider);
+  const requestHost = provider.slug === "academy-australia" ? await checkoutRequestHost() : "";
   const academyList = provider.slug === "academy-australia"
     ? await listHostedAuCourses()
     : { status: "skipped" as const };
@@ -164,7 +166,13 @@ export default async function CourseCataloguePage({
           <div className="course-grid">
             {academySalesforce
               ? academyCourses.map((course) => (
-                  <AuCatalogueCourseCard key={course.code} course={course} />
+                  <AuCatalogueCourseCard
+                    key={course.code}
+                    course={{
+                      ...course,
+                      checkoutPath: publicAcademyCheckoutHref(course.checkoutPath, requestHost),
+                    }}
+                  />
                 ))
               : catalogueMode
               ? catalogueCourses.map((course) => (

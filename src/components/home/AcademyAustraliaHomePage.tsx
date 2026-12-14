@@ -4,6 +4,8 @@ import {
   ACADEMY_AU_PLAN_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
+import { publicAcademyCheckoutHref } from "@/lib/au-enrolment/academy-catalogue-path";
+import { checkoutRequestHost } from "@/lib/au-enrolment/academy-course-list";
 
 const sampleAreas = [
   {
@@ -43,7 +45,11 @@ const sampleAreas = [
   },
 ] as const;
 
-export function AcademyAustraliaHomePage() {
+export async function AcademyAustraliaHomePage() {
+  const auCheckoutHref = publicAcademyCheckoutHref(
+    "/enrol/academy-australia-au/makeup-artistry-demo",
+    await checkoutRequestHost(),
+  );
   return (
     <>
       <section className="aa-hero">
@@ -103,7 +109,7 @@ export function AcademyAustraliaHomePage() {
               <p className="aa-script">Australia</p>
               <h3>Makeup Artistry</h3>
               <p>Try the Australian checkout with 60 weekly instalments of AUD $20.</p>
-              <Link href="/enrol/academy-australia-au/makeup-artistry-demo" className="button button--primary">
+              <Link href={auCheckoutHref} className="button button--primary">
                 Open AU enrolment demo
               </Link>
             </article>

@@ -10,6 +10,18 @@ export function academyCatalogueCoursePath(coursePath: string): string | null {
   return clean;
 }
 
+/** Public www course links open the enrol hostname. The www checkout URL stays available. */
+export function publicAcademyCheckoutHref(path: string, requestHost: string) {
+  const host = String(requestHost || "").trim().toLowerCase();
+  if (
+    (host === "www.academyaustralia.com" || host === "academyaustralia.com") &&
+    path.startsWith("/enrol/academy-australia-au/")
+  ) {
+    return `https://enrol.academyaustralia.com${path}`;
+  }
+  return path;
+}
+
 export function academyCatalogueSlug(coursePath: string): string | null {
   const path = academyCatalogueCoursePath(coursePath);
   return path ? path.slice(PREFIX.length) : null;
