@@ -280,11 +280,30 @@ export function AcademyLiveCheckout({
           documentHash?: string;
           planHtml?: string;
           selectedDate?: string;
+          payNowPending?: boolean;
           fields?: typeof fields;
         };
         if (parsed.method === "pay_in_full" || parsed.method === "payment_plan") setMethod(parsed.method);
         const restorePlan = parsed.method !== "pay_in_full";
         if (parsed.idempotencyKey) setIdempotencyKey(parsed.idempotencyKey);
+        if (parsed.payNowPending && parsed.idempotencyKey && body.paymentMethods?.payInFull?.amountCents) {
+          const status = await fetch("/api/studentpay/au-enrolments", {
+            method: "POST",
+            headers: { "content-type": "application/json", "idempotency-key": parsed.idempotencyKey },
+            body: JSON.stringify({
+              coursePath: body.coursePath,
+              paymentOption: "pay_now",
+              amountCents: body.paymentMethods.payInFull.amountCents,
+              paymentPlanAccepted: false,
+              directDebitServiceAgreementAccepted: false,
+              providerAgreementVersion: body.agreements.provider.version,
+              providerAgreementHash: body.agreements.provider.documentHash,
+              ...(parsed.fields || {}),
+            }),
+          });
+          const resumed = await status.json() as EnrolmentResponse;
+          if (!cancelled && resumed.payment_id && resumed.subscription_id == null) setDone(resumed);
+        }
         if (restorePlan && parsed.enrolmentId) setEnrolmentId(parsed.enrolmentId);
         if (restorePlan && parsed.recoveryToken) setRecoveryToken(parsed.recoveryToken);
         if (restorePlan && parsed.documentHash) setDocumentHash(parsed.documentHash);
@@ -314,6 +333,7 @@ export function AcademyLiveCheckout({
       documentHash?: string;
       planHtml?: string;
       selectedDate?: string;
+      payNowPending?: boolean;
     }) {
     if (!quote) return;
     sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
@@ -324,6 +344,7 @@ export function AcademyLiveCheckout({
       documentHash: next.documentHash ?? documentHash,
       planHtml: next.planHtml ?? planHtml,
       selectedDate: next.selectedDate ?? selectedDate,
+      payNowPending: next.payNowPending === true,
       fields,
     }));
   }
@@ -595,7 +616,12 @@ export function AcademyLiveCheckout({
         setMessage(result.body.message || "The card payment was declined. Nothing was enrolled.");
         return;
       }
-      if ((result.body.confirmed || result.body.pending) && result.body.subscription_id == null) {
+      if (result.body.pending && result.body.subscription_id == null) {
+        remember({ enrolmentId: result.body.enrolment_id || "", payNowPending: true });
+        setDone(result.body);
+        return;
+      }
+      if (result.body.confirmed && result.body.subscription_id == null) {
         sessionStorage.removeItem(storageKey(quote.coursePath));
         setDone(result.body);
         return;
