@@ -497,6 +497,7 @@ export function AcademyLiveCheckout({
   const academyBrand = quote?.provider?.code === "ACADEMYAU" || (!quote && expectedSegment === "academy-australia-au");
   const shell = {
     productionHost,
+    reviewOnly: quote?.signingReady === false,
     providerName,
     listingPath,
     logoUrl: checkoutLogoSrc(quote?.provider?.logoUrl, academyBrand ? "/providers/academy-australia/academy-australia-logo.png" : ""),
@@ -1033,6 +1034,7 @@ function ExternalIcon() {
 function CheckoutShell({
   children,
   productionHost,
+  reviewOnly = false,
   providerName,
   listingPath,
   logoUrl,
@@ -1041,6 +1043,7 @@ function CheckoutShell({
 }: {
   children: ReactNode;
   productionHost: boolean;
+  reviewOnly?: boolean;
   providerName: string;
   listingPath: string;
   logoUrl?: string;
@@ -1083,7 +1086,11 @@ function CheckoutShell({
         </div>
       </header>
       <div className={styles.layout}>
-        {productionHost ? null : (
+        {reviewOnly ? (
+          <p className={styles.previewNote} role="note">
+            Read-only review. Nothing is signed, no bank account is captured, and no plan or provider email is created.
+          </p>
+        ) : productionHost ? null : (
           <p className={styles.previewNote} role="note">
             Preview of the shared Australian enrolment checkout. Review prepares a sandbox plan only. It does not sign, activate, debit, or email the provider.
           </p>
