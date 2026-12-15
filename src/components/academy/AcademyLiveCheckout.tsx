@@ -533,7 +533,7 @@ export function AcademyLiveCheckout({
   const academyBrand = quote?.provider?.code === "ACADEMYAU" || (!quote && expectedSegment === "academy-australia-au");
   const shell = {
     productionHost,
-    reviewOnly: quote?.signingReady === false,
+    reviewOnly: quote?.signingReady === false || (!quote && expectedSegment === "oli-au"),
     providerName,
     listingPath,
     logoUrl: checkoutLogoSrc(quote?.provider?.logoUrl, academyBrand ? "/providers/academy-australia/academy-australia-logo.png" : ""),
