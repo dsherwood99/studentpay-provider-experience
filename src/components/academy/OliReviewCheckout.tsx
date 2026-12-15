@@ -45,6 +45,13 @@ type ReviewQuote = {
     weeklyDebitText: string;
   } | null;
   agreements: { paymentPlan: string };
+  paymentMethods?: {
+    payInFull?: {
+      available?: boolean;
+      live?: boolean;
+      amountCents?: number;
+    };
+  };
   reviewAgreement?: {
     version: string;
     title: string;
@@ -114,6 +121,10 @@ export function OliReviewCheckout({
   setSelectedDate: (value: string) => void;
 }) {
   const [openDoc, setOpenDoc] = useState<null | "plan" | "student">(null);
+  const [method, setMethod] = useState<"payment_plan" | "pay_now">("payment_plan");
+  const payingInFull = method === "pay_now";
+  const payNowCents = quote.paymentMethods?.payInFull?.amountCents;
+  const payNowAmount = Number.isInteger(payNowCents) && (payNowCents || 0) > 0 ? payNowCents || 0 : null;
   const weekly = money(quote.schedule.weeklyAmountCents);
   const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
   const dateAllowed = selectedDateAllowed(chosenDate, quote);
@@ -137,11 +148,37 @@ export function OliReviewCheckout({
     <>
       <form className={styles.formColumn} onSubmit={(event) => event.preventDefault()}>
         <nav className={`${styles.card} ${styles.steps}`} aria-label="Checkout steps">
-          <a href="#your-details">1. Your details</a>
-          <a href="#payment-details">2. Payment details</a>
-          <a href="#agreements">3. Agreements</a>
-          <a href="#bank-authorisation">4. Bank authorisation</a>
+          <a href="#how-to-pay">1. Payment choice</a>
+          <a href="#your-details">2. Your details</a>
+          {payingInFull ? <a href="#agreements">3. Agreements</a> : <a href="#payment-details">3. Payment details</a>}
+          {payingInFull ? <a href="#card-payment">4. Card payment</a> : <a href="#agreements">4. Agreements</a>}
         </nav>
+
+        <section id="how-to-pay" className={styles.card}>
+          <h2>How would you like to pay?</h2>
+          <fieldset className={styles.choiceGrid}>
+            <legend className={styles.choiceLegend}>How would you like to pay?</legend>
+            <label className={styles.choiceCard} data-choice="pay-in-full" data-selected={payingInFull ? "true" : undefined}>
+              <input type="radio" name="how-to-pay" checked={payingInFull} onChange={() => setMethod("pay_now")} />
+              <span className={styles.choiceCardMain}>
+                <strong>Pay Now</strong>
+                {payNowAmount ? <em>{money(payNowAmount)}</em> : null}
+                <span className={styles.choiceCardBody}>One-off payment. No weekly plan and no direct debit.</span>
+              </span>
+            </label>
+            <label className={styles.choiceCard} data-choice="payment-plan" data-selected={payingInFull ? undefined : "true"}>
+              <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => setMethod("payment_plan")} />
+              <span className={styles.choiceCardMain}>
+                <strong>Payment plan</strong>
+                <em>{weekly}<span className={styles.choiceCardPeriod}> per week</span></em>
+                <span className={styles.choiceCardBody}>
+                  {quote.schedule.numberOfInstallments} weekly payments. Initial debit {money(quote.schedule.upfrontPaymentCents)}.
+                </span>
+                <small>Plan total {money(quote.schedule.coursePriceCents)}</small>
+              </span>
+            </label>
+          </fieldset>
+        </section>
 
         <section id="your-details" className={styles.card} aria-disabled="true">
           <h2>Student details</h2>
@@ -189,7 +226,7 @@ export function OliReviewCheckout({
           </div>
         </section>
 
-        <section id="payment-details" className={styles.card}>
+        {payingInFull ? null : <section id="payment-details" className={styles.card}>
           <h2>Payment details</h2>
           <p className={styles.cardIntro}>
             The initial debit of {money(quote.schedule.upfrontPaymentCents)} is scheduled on {displayDate(initialDebitDate)}, the Sydney signup date, once the plan is confirmed. It stays fixed when you choose another weekly date.
@@ -214,21 +251,27 @@ export function OliReviewCheckout({
             />
           </div>
           <p className={styles.secureNote}>Secure payment setup powered by StudentPay.</p>
-        </section>
+        </section>}
 
         <section id="agreements" className={styles.card}>
           <h2>Agreements & consent</h2>
-          <p className={styles.cardIntro}>Please review the following documents before continuing:</p>
+          <p className={styles.cardIntro}>{payingInFull
+            ? "Please review the enrolment terms before this one-off payment:"
+            : "Please review the following documents before continuing:"}</p>
           <div className={styles.documents}>
-            <button type="button" className={styles.document} aria-haspopup="dialog" onClick={() => setOpenDoc("plan")}>
-              <DocIcon />
-              <span className={styles.docLabel}>Payment Plan Agreement</span>
-            </button>
-            <a className={styles.document} href="https://www.studentpay.com.au/ddr-service-agreement" target="_blank" rel="noreferrer">
-              <DocIcon />
-              <span className={styles.docLabel}>Direct Debit Service Agreement</span>
-              <ExternalIcon />
-            </a>
+            {payingInFull ? null : (
+              <button type="button" className={styles.document} aria-haspopup="dialog" onClick={() => setOpenDoc("plan")}>
+                <DocIcon />
+                <span className={styles.docLabel}>Payment Plan Agreement</span>
+              </button>
+            )}
+            {payingInFull ? null : (
+              <a className={styles.document} href="https://www.studentpay.com.au/ddr-service-agreement" target="_blank" rel="noreferrer">
+                <DocIcon />
+                <span className={styles.docLabel}>Direct Debit Service Agreement</span>
+                <ExternalIcon />
+              </a>
+            )}
             <button type="button" className={styles.document} aria-haspopup="dialog" onClick={() => setOpenDoc("student")}>
               <DocIcon />
               <span className={styles.docLabel}>OLI Student Agreement</span>
@@ -239,7 +282,7 @@ export function OliReviewCheckout({
               <ExternalIcon />
             </a>
           </div>
-          {feeText ? <p className={styles.copy}>{feeText}</p> : null}
+          {payingInFull || !feeText ? null : <p className={styles.copy}>{feeText}</p>}
           <p className={styles.copy}>
             OLI’s $50 administration fee is not part of these payments. If it applies, OLI handles it directly and StudentPay does not deduct it from a refund.
           </p>
@@ -248,30 +291,54 @@ export function OliReviewCheckout({
               <p className={styles.consentLead}>Your agreement is required</p>
               <label>
                 <input type="checkbox" disabled checked={false} />
-                <span>I have read and agree to the agreements above and authorise StudentPay to administer my payment plan.</span>
+                <span>{payingInFull
+                  ? "I have read the enrolment terms and privacy policy and authorise this Pay Now card payment. This does not create a payment plan."
+                  : "I have read and agree to the agreements above and authorise StudentPay to administer my payment plan."}</span>
               </label>
             </div>
           </div>
         </section>
 
-        <section id="bank-authorisation" className={styles.card}>
-          <h2>Bank authorisation</h2>
-          <p className={styles.copy}>Bank authorisation opens when enrolments are enabled. No bank details are collected in this preview.</p>
-          <label className={styles.field} htmlFor="oli-account-name"><span>Account name</span>
-            <input id="oli-account-name" disabled autoComplete="off" value="" />
-          </label>
-          <div className={styles.pair}>
-            <label className={styles.field} htmlFor="oli-bsb"><span>BSB</span>
-              <input id="oli-bsb" disabled autoComplete="off" value="" />
+        {payingInFull ? (
+          <section id="card-payment" className={styles.card}>
+            <h2>Card payment</h2>
+            <p className={styles.copy}>Card payment opens on the Online Learning Institute checkout once OLI approves the student agreement. No card details are collected in this review.</p>
+            <p className={styles.selectedDate}><span>Amount payable</span><strong>{payNowAmount ? money(payNowAmount) : ""}</strong></p>
+            <label className={styles.field} htmlFor="oli-card-name"><span>Name on card</span>
+              <input id="oli-card-name" disabled autoComplete="off" value="" />
             </label>
-            <label className={styles.field} htmlFor="oli-account-number"><span>Account number</span>
-              <input id="oli-account-number" disabled autoComplete="off" value="" />
+            <label className={styles.field} htmlFor="oli-card-number"><span>Card number</span>
+              <input id="oli-card-number" disabled autoComplete="off" value="" />
             </label>
-          </div>
-        </section>
+            <div className={styles.pair}>
+              <label className={styles.field} htmlFor="oli-card-expiry"><span>Expiry</span>
+                <input id="oli-card-expiry" disabled autoComplete="off" value="" />
+              </label>
+              <label className={styles.field} htmlFor="oli-card-cvc"><span>CVC</span>
+                <input id="oli-card-cvc" disabled autoComplete="off" value="" />
+              </label>
+            </div>
+          </section>
+        ) : (
+          <section id="bank-authorisation" className={styles.card}>
+            <h2>Bank authorisation</h2>
+            <p className={styles.copy}>Bank authorisation opens when enrolments are enabled. No bank details are collected in this preview.</p>
+            <label className={styles.field} htmlFor="oli-account-name"><span>Account name</span>
+              <input id="oli-account-name" disabled autoComplete="off" value="" />
+            </label>
+            <div className={styles.pair}>
+              <label className={styles.field} htmlFor="oli-bsb"><span>BSB</span>
+                <input id="oli-bsb" disabled autoComplete="off" value="" />
+              </label>
+              <label className={styles.field} htmlFor="oli-account-number"><span>Account number</span>
+                <input id="oli-account-number" disabled autoComplete="off" value="" />
+              </label>
+            </div>
+          </section>
+        )}
 
         <button className={`${styles.button} ${styles.finalButton}`} type="button" disabled>
-          Confirm enrolment
+          {payingInFull ? "Pay Now" : "Confirm enrolment"}
         </button>
         <p className={styles.copy}>This action stays off until enrolments are enabled.</p>
       </form>
@@ -279,17 +346,27 @@ export function OliReviewCheckout({
       <aside className={styles.summary} aria-label="Course and repayment summary">
         <p className={styles.providerName}>{quote.provider?.name || "Online Learning Institute"}</p>
         <h1>{quote.courseName}</h1>
-        <p className={styles.price}>{weekly}</p>
-        <p className={styles.priceLabel}>per week</p>
-        <dl>
-          <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
-          <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
-          <div><dt>Initial debit date</dt><dd>{displayDate(initialDebitDate)}</dd></div>
-          <div><dt>Weekly payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
-          <div><dt>First weekly debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
-          {quote.kitIncluded ? <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div> : null}
-        </dl>
-        <p className={styles.copy}>The initial debit is included in the course total. Weekly payments start on the selected date.</p>
+        {payingInFull ? (
+          <>
+            <p className={styles.price}>{payNowAmount ? money(payNowAmount) : ""}</p>
+            <p className={styles.priceLabel}>Pay Now</p>
+            <p className={styles.copy}>One-off payment. This does not create a weekly plan or a direct debit.</p>
+          </>
+        ) : (
+          <>
+            <p className={styles.price}>{weekly}</p>
+            <p className={styles.priceLabel}>per week</p>
+            <dl>
+              <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
+              <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+              <div><dt>Initial debit date</dt><dd>{displayDate(initialDebitDate)}</dd></div>
+              <div><dt>Weekly payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+              <div><dt>First weekly debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
+              {quote.kitIncluded ? <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div> : null}
+            </dl>
+            <p className={styles.copy}>The initial debit is included in the course total. Weekly payments start on the selected date.</p>
+          </>
+        )}
         {quote.provider?.support ? (
           <p className={styles.copy}>
             <a href={`mailto:${quote.provider.support.email}`}>{quote.provider.support.email}</a>
