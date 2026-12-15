@@ -10,6 +10,7 @@ export type HostedCourseList =
       providerCode: string;
       providerName: string;
       listingPath: string;
+      categoryColour: string;
       courses: CatalogueCourseView[];
     };
 
@@ -137,6 +138,7 @@ export async function listHostedAuCourses(options: { reviewProvider?: "OLI" } = 
       providerCode,
       providerName: String(body.provider.name || providerCode),
       listingPath: String(body.provider.listingPath || "/courses"),
+      categoryColour: String(body.provider.colours?.primary || body.provider.colours?.accent || ""),
       courses,
     };
   } catch {

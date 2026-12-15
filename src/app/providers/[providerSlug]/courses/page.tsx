@@ -108,7 +108,7 @@ export default async function CourseCataloguePage({
         </div>
       </section>
 
-      <section className="course-catalogue-content">
+      <section className="course-catalogue-content course-catalogue-content--wide">
         <div className="page-shell">
           {academySalesforce ? (
             <div className="course-catalogue-toolbar">
@@ -169,6 +169,7 @@ export default async function CourseCataloguePage({
                 ...course,
                 checkoutPath: publicAcademyCheckoutHref(course.checkoutPath || "", requestHost),
               }))}
+              categoryColour={academyList.status === "ready" ? academyList.categoryColour : ""}
             />
           ) : (
           <div className="course-grid">

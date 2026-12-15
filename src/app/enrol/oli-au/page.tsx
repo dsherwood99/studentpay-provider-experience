@@ -45,14 +45,14 @@ export default async function OliAustraliaCoursesPage() {
           </p>
         </div>
       </header>
-      <main style={{ width: "min(1120px, calc(100% - 32px))", margin: "24px auto 48px" }}>
+      <main style={{ width: "min(1440px, calc(100% - 40px))", margin: "24px auto 48px" }}>
         <h1>{listed.providerName}</h1>
         <p>
           <strong>{listed.courses.length} {listed.courses.length === 1 ? "course" : "courses"}.</strong>{" "}
           A weekly plan can be reviewed here. Signing stays closed until the provider terms are approved.
         </p>
         <p><Link href="/enrol/oli-au/terms">Frozen OLI full terms</Link></p>
-        <HostedCatalogueGroups courses={listed.courses} />
+        <HostedCatalogueGroups courses={listed.courses} categoryColour={listed.categoryColour} />
       </main>
     </div>
   );

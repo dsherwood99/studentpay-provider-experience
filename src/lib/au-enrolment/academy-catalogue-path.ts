@@ -50,6 +50,7 @@ type ListedCourse = {
     upfrontPaymentCents?: number;
     weeklyAmountCents?: number;
     numberOfInstallments?: number;
+    paymentFrequency?: string;
   } | null;
   category?: string | null;
   payNowAmountCents?: number | null;
@@ -74,7 +75,11 @@ export function toAcademyCatalogueView(course: ListedCourse) {
     currency: "AUD",
     kitIncluded: course.kitIncluded === true,
     kitDisclosure: String(course.kitLabel || ""),
-    frequency: "weekly" as const,
+    frequency: course.schedule?.paymentFrequency === "Fortnightly"
+      ? "fortnightly" as const
+      : course.schedule?.paymentFrequency === "Monthly"
+        ? "monthly" as const
+        : "weekly" as const,
     coursePriceCents: Number(course.schedule?.coursePriceCents || 0),
     upfrontCents: Number(course.schedule?.upfrontPaymentCents || 0),
     recurringCents: Number(course.schedule?.weeklyAmountCents || 0),

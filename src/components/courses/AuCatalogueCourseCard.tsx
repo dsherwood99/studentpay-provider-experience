@@ -9,18 +9,27 @@ const GAP_LABELS: Record<string, string> = {
   currency_not_aud: "Price is not in Australian dollars",
   external_deposit_set: "Price includes an external deposit",
   schedule_not_weekly: "Weekly plan is incomplete",
+  frequency_not_weekly: "Checkout not open",
   checkout_not_ready: "Checkout is not ready",
 };
+
+function periodLabel(frequency: CatalogueCourseView["frequency"]) {
+  if (frequency === "fortnightly") return "fortnightly";
+  if (frequency === "monthly") return "monthly";
+  return "weekly";
+}
 
 export function AuCatalogueCourseCard({ course }: { course: CatalogueCourseView }) {
   const ready = course.checkoutReady !== false && Boolean(course.checkoutPath);
   const href = course.checkoutPath || "";
-  const details = ready
+  const hasPlan = course.recurringCents > 0 && course.recurringCount > 0;
+  const details = hasPlan
     ? [
-        `${formatAudFromCents(course.recurringCents)} × ${course.recurringCount} weekly`,
+        `${formatAudFromCents(course.recurringCents)} × ${course.recurringCount} ${periodLabel(course.frequency)}`,
         course.upfrontCents > 0 ? `Initial ${formatAudFromCents(course.upfrontCents)}` : "No upfront",
         course.payNowCents ? `Pay now ${formatAudFromCents(course.payNowCents)}` : "",
         course.kitIncluded ? "Kit included" : "",
+        ready ? "" : GAP_LABELS[course.unavailableReason || ""] || "Enrolment unavailable",
       ].filter(Boolean).join(" · ")
     : GAP_LABELS[course.unavailableReason || ""] || "Enrolment unavailable";
 

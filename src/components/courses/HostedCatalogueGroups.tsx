@@ -2,6 +2,7 @@ import { AuCatalogueCourseCard } from "@/components/courses/AuCatalogueCourseCar
 import type { CatalogueCourseView } from "@/types/catalogue";
 
 const CATEGORY_ORDER = [
+  "Test",
   "Beauty",
   "Psychology, counselling and mental health",
   "Administration",
@@ -39,10 +40,17 @@ export function groupHostedCourses(courses: CatalogueCourseView[]) {
     .map((name) => ({ name, courses: groups.get(name) || [] }));
 }
 
-export function HostedCatalogueGroups({ courses }: { courses: CatalogueCourseView[] }) {
+export function HostedCatalogueGroups({
+  courses,
+  categoryColour = "",
+}: {
+  courses: CatalogueCourseView[];
+  categoryColour?: string;
+}) {
   const groups = groupHostedCourses(courses);
+  const colour = /^#[0-9A-Fa-f]{6}$/.test(categoryColour) ? categoryColour : "";
   return (
-    <>
+    <div style={colour ? { ["--catalogue-category" as string]: colour } : undefined}>
       {groups.map((group) => (
         <section key={group.name} className="course-catalogue-group" aria-labelledby={`category-${group.name}`}>
           <h2 id={`category-${group.name}`}>{group.name}</h2>
@@ -53,6 +61,6 @@ export function HostedCatalogueGroups({ courses }: { courses: CatalogueCourseVie
           </div>
         </section>
       ))}
-    </>
+    </div>
   );
 }
