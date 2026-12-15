@@ -6,11 +6,13 @@ const CATEGORY_ORDER = [
   "Psychology, counselling and mental health",
   "Administration",
   "Business",
+  "Management",
   "Sales and marketing",
   "Event planning, tourism and hospitality",
   "Personal training, nutrition and wellness",
   "Animal care and wildlife",
   "Trades and technical skills",
+  "IT",
   "Other courses",
 ];
 
@@ -44,7 +46,7 @@ export function HostedCatalogueGroups({ courses }: { courses: CatalogueCourseVie
       {groups.map((group) => (
         <section key={group.name} className="course-catalogue-group" aria-labelledby={`category-${group.name}`}>
           <h2 id={`category-${group.name}`}>{group.name}</h2>
-          <div className="course-grid">
+          <div className="course-grid course-grid--compact">
             {group.courses.map((course) => (
               <AuCatalogueCourseCard key={course.code || course.slug} course={course} />
             ))}

@@ -1352,12 +1352,54 @@ main {
 }
 
 .course-catalogue-group {
-  margin-top: 36px;
+  margin-top: 22px;
 }
 
 .course-catalogue-group h2 {
-  margin: 0 0 16px;
-  font-size: 1.35rem;
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.course-grid--compact {
+  gap: 10px;
+}
+
+.course-card--compact {
+  min-height: 0;
+  box-shadow: none;
+}
+
+.course-card--compact:hover {
+  transform: none;
+  box-shadow: var(--shadow-small);
+}
+
+.course-card--compact .course-card__body {
+  gap: 4px;
+  padding: 10px 14px 12px;
+}
+
+.course-card--compact h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.course-card--compact h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.course-card--compact h3 a:hover {
+  color: var(--provider-primary);
+}
+
+.course-card--compact .course-card__meta {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .course-card[data-ready="false"] {
