@@ -50,7 +50,11 @@ type ListedCourse = {
     upfrontPaymentCents?: number;
     weeklyAmountCents?: number;
     numberOfInstallments?: number;
-  };
+  } | null;
+  category?: string | null;
+  payNowAmountCents?: number | null;
+  checkoutReady?: boolean;
+  unavailableReason?: string | null;
 };
 
 export function toAcademyCatalogueView(course: ListedCourse) {
@@ -75,6 +79,10 @@ export function toAcademyCatalogueView(course: ListedCourse) {
     upfrontCents: Number(course.schedule?.upfrontPaymentCents || 0),
     recurringCents: Number(course.schedule?.weeklyAmountCents || 0),
     recurringCount: Number(course.schedule?.numberOfInstallments || 0),
-    checkoutPath,
+    checkoutPath: course.checkoutReady === false ? "" : checkoutPath,
+    category: course.category || null,
+    payNowCents: Number.isInteger(course.payNowAmountCents) ? course.payNowAmountCents : null,
+    checkoutReady: course.checkoutReady !== false,
+    unavailableReason: course.unavailableReason || null,
   };
 }

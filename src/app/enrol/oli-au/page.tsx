@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { HostedCatalogueGroups } from "@/components/courses/HostedCatalogueGroups";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 import { listHostedAuCourses } from "@/lib/au-enrolment/academy-course-list";
 
@@ -44,17 +45,14 @@ export default async function OliAustraliaCoursesPage() {
           </p>
         </div>
       </header>
-      <main style={{ width: "min(760px, calc(100% - 32px))", margin: "24px auto 48px" }}>
+      <main style={{ width: "min(1120px, calc(100% - 32px))", margin: "24px auto 48px" }}>
         <h1>{listed.providerName}</h1>
-        <p>Choose a course. A weekly plan can be reviewed here. Signing stays closed until the provider terms are approved.</p>
+        <p>
+          <strong>{listed.courses.length} {listed.courses.length === 1 ? "course" : "courses"}.</strong>{" "}
+          A weekly plan can be reviewed here. Signing stays closed until the provider terms are approved.
+        </p>
         <p><Link href="/enrol/oli-au/terms">Frozen OLI full terms</Link></p>
-        <ul>
-          {listed.courses.map((course) => (
-            <li key={course.slug}>
-              <Link href={course.checkoutPath || `/enrol/oli-au/${course.slug}`}>{course.title}</Link>
-            </li>
-          ))}
-        </ul>
+        <HostedCatalogueGroups courses={listed.courses} />
       </main>
     </div>
   );

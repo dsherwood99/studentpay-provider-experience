@@ -85,7 +85,12 @@ function viewFor(providerCode: string, course: Parameters<typeof toAcademyCatalo
   if (!academy && !hosted) return null;
   const view = toAcademyCatalogueView({ ...course, checkoutPath: `/enrol/academy-australia-au/${slug}` });
   if (!view) return null;
-  return { ...view, providerCode, checkoutPath };
+  return {
+    ...view,
+    providerCode,
+    checkoutPath: course.checkoutReady === false ? "" : checkoutPath,
+    checkoutReady: course.checkoutReady !== false,
+  };
 }
 
 export async function listHostedAuCourses(options: { reviewProvider?: "OLI" } = {}): Promise<HostedCourseList> {

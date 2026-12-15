@@ -1351,6 +1351,23 @@ main {
   font-weight: 800;
 }
 
+.course-catalogue-group {
+  margin-top: 36px;
+}
+
+.course-catalogue-group h2 {
+  margin: 0 0 16px;
+  font-size: 1.35rem;
+}
+
+.course-card[data-ready="false"] {
+  opacity: 0.78;
+}
+
+.course-card[data-ready="false"] .course-card__link {
+  pointer-events: none;
+}
+
 .course-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

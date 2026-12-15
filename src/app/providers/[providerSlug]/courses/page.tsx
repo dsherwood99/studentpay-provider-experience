@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuDemoNotice } from "@/components/au-enrolment/AuDemoNotice";
-import { AuCatalogueCourseCard } from "@/components/courses/AuCatalogueCourseCard";
+import { HostedCatalogueGroups } from "@/components/courses/HostedCatalogueGroups";
 import { CatalogueCourseCard } from "@/components/courses/CatalogueCourseCard";
 import { CatalogueUnavailable } from "@/components/courses/CatalogueUnavailable";
 import { CourseCard } from "@/components/courses/CourseCard";
@@ -163,18 +163,16 @@ export default async function CourseCataloguePage({
             <h2 id="sample-courses">Sample course pages</h2>
           ) : null}
 
+          {academySalesforce ? (
+            <HostedCatalogueGroups
+              courses={academyCourses.map((course) => ({
+                ...course,
+                checkoutPath: publicAcademyCheckoutHref(course.checkoutPath || "", requestHost),
+              }))}
+            />
+          ) : (
           <div className="course-grid">
-            {academySalesforce
-              ? academyCourses.map((course) => (
-                  <AuCatalogueCourseCard
-                    key={course.code}
-                    course={{
-                      ...course,
-                      checkoutPath: publicAcademyCheckoutHref(course.checkoutPath || "", requestHost),
-                    }}
-                  />
-                ))
-              : catalogueMode
+            {catalogueMode
               ? catalogueCourses.map((course) => (
                   <CatalogueCourseCard
                     key={course.code}
@@ -190,6 +188,7 @@ export default async function CourseCataloguePage({
                   />
                 ))}
           </div>
+          )}
         </div>
       </section>
     </div>
