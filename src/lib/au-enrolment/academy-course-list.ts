@@ -75,21 +75,28 @@ function hostedSegment(providerCode: string) {
 
 function viewFor(providerCode: string, course: Parameters<typeof toAcademyCatalogueView>[0]) {
   const slug = String(course.slug || "");
+  if (!/^[a-z0-9-]{3,80}$/.test(slug) || slug.includes("--")) return null;
   const checkoutPath = String(course.checkoutPath || "");
   const segment = hostedSegment(providerCode);
-  const academy = providerCode === "ACADEMYAU" && checkoutPath === `/enrol/academy-australia-au/${slug}`;
-  const hosted = providerCode !== "ACADEMYAU" && (
-    checkoutPath === `/checkout/${segment}/${slug}` ||
-    checkoutPath === `/enrol/${segment}/${slug}`
-  );
-  if (!academy && !hosted) return null;
-  const view = toAcademyCatalogueView({ ...course, checkoutPath: `/enrol/academy-australia-au/${slug}` });
+  const expected = providerCode === "ACADEMYAU"
+    ? `/enrol/academy-australia-au/${slug}`
+    : `/enrol/${segment}/${slug}`;
+  const alternate = providerCode === "ACADEMYAU" ? "" : `/checkout/${segment}/${slug}`;
+  const ready = course.checkoutReady !== false;
+  const pathMatches = checkoutPath === expected || checkoutPath === alternate;
+  if (ready && !pathMatches) return null;
+  if (!ready && checkoutPath !== "" && !pathMatches) return null;
+  const view = toAcademyCatalogueView({
+    ...course,
+    checkoutPath: `/enrol/academy-australia-au/${slug}`,
+    checkoutReady: ready,
+  });
   if (!view) return null;
   return {
     ...view,
     providerCode,
-    checkoutPath: course.checkoutReady === false ? "" : checkoutPath,
-    checkoutReady: course.checkoutReady !== false,
+    checkoutPath: ready ? checkoutPath : "",
+    checkoutReady: ready,
   };
 }
 
