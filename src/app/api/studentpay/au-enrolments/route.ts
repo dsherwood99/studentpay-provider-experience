@@ -55,14 +55,16 @@ function enrolmentBody(body: Record<string, unknown>, coursePath: string) {
 }
 
 export async function GET(request: Request) {
-  const course = new URL(request.url).searchParams.get("course") || "";
+  const requestUrl = new URL(request.url);
+  const course = requestUrl.searchParams.get("course") || "";
+  const review = requestUrl.searchParams.get("review") === "oli" ? "&review=oli" : "";
   if (!/^[a-z0-9-]{3,80}$/.test(course) || course.includes("--")) return held();
   const host = checkoutHost(request);
   const config = enrolmentConfig();
   if (!config.configured || !host) return unavailable();
   try {
     const response = await fetch(
-      `${config.url}/api/au/provider-checkout?course=${encodeURIComponent(course)}`,
+      `${config.url}/api/au/provider-checkout?course=${encodeURIComponent(course)}${review}`,
       {
         headers: hostedApiHeaders(config.key, host),
         cache: "no-store",

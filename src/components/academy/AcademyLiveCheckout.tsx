@@ -63,8 +63,10 @@ type Quote = {
     defaultWithinWindow?: boolean;
     policy?: string;
   } | null;
+  signingReady?: boolean;
+  signingBlockers?: string[];
   agreements: {
-    provider: { version: string; documentHash: string };
+    provider: { version?: string; documentHash?: string; approved?: boolean; reason?: string };
     paymentPlan: string;
     directDebit: string;
   };
@@ -200,6 +202,18 @@ function displayDate(iso: string) {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
 }
 
+function blockerLabel(code: string) {
+  const labels: Record<string, string> = {
+    hosted_enrolment_not_enabled: "Hosted enrolment is not switched on for this provider.",
+    catalogue_not_enabled: "The provider catalogue switch is still off.",
+    student_agreement_not_approved: "The provider student agreement is not approved.",
+    payment_plan_terms_not_approved: "The StudentPay payment-plan terms for this provider are not approved. Academy’s late-fee clause is not used.",
+    notification_recipient_not_approved: "No approved provider notification recipient is configured.",
+    review_only: "This review cannot accept a signature, capture a bank account, activate a plan, or email the provider.",
+  };
+  return labels[code] || code;
+}
+
 function storageKey(coursePath: string) {
   return `academy-live:${coursePath}`;
 }
@@ -245,7 +259,8 @@ export function AcademyLiveCheckout({
     const key = crypto.randomUUID().replace(/-/g, "");
     setIdempotencyKey(key);
     let cancelled = false;
-    void fetch(`/api/studentpay/au-enrolments?course=${encodeURIComponent(courseSlug)}`, { cache: "no-store" })
+    const review = expectedSegment === "oli-au" ? "&review=oli" : "";
+    void fetch(`/api/studentpay/au-enrolments?course=${encodeURIComponent(courseSlug)}${review}`, { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json() as Quote & { ok?: boolean; message?: string };
         if (cancelled) return;
@@ -253,7 +268,9 @@ export function AcademyLiveCheckout({
           setQuoteError(body.message || "The course price could not be confirmed. Nothing was submitted.");
           return;
         }
-        if (!body.provider || body.provider.checkoutSegment !== expectedSegment || !body.agreementHtml) {
+        const segmentMatches = body.provider?.checkoutSegment === expectedSegment;
+        const academyQuote = !body.provider || body.provider.code === "ACADEMYAU" || expectedSegment === "academy-australia-au";
+        if (!segmentMatches || (academyQuote && !body.agreementHtml) || (!academyQuote && !body.schedule)) {
           setQuoteError("This course is not available on this address. Nothing was submitted.");
           return;
         }
@@ -351,7 +368,7 @@ export function AcademyLiveCheckout({
   }
 
   async function post(extra: Record<string, unknown>) {
-    if (!quote) return null;
+    if (!quote || quote.signingReady === false) return null;
     const response = await fetch("/api/studentpay/au-enrolments", {
       method: "POST",
       headers: {
@@ -472,8 +489,8 @@ export function AcademyLiveCheckout({
     quote?.liveCapture === true &&
     academyLiveHost(host)
   );
-  const providerName = quote?.provider?.name || "Academy Australia";
-  const listingPath = quote?.provider?.listingPath || "/providers/academy-australia/courses";
+  const providerName = quote?.provider?.name || (expectedSegment === "oli-au" ? "Online Learning Institute" : "Academy Australia");
+  const listingPath = quote?.provider?.listingPath || (expectedSegment === "oli-au" ? "/enrol/oli-au" : "/providers/academy-australia/courses");
   const supportEmail = quote?.provider?.code === "ACADEMYAU"
     ? getProviderBySlug("academy-australia")?.supportEmail
     : "";
@@ -503,6 +520,48 @@ export function AcademyLiveCheckout({
     return (
       <CheckoutShell {...shell}>
         <p className={styles.copy}>Loading the course price.</p>
+      </CheckoutShell>
+    );
+  }
+
+  if (quote.signingReady === false) {
+    const weekly = money(quote.schedule.weeklyAmountCents);
+    const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
+    const dateAllowed = selectedDateAllowed(chosenDate, quote);
+    return (
+      <CheckoutShell {...shell}>
+        <section className={styles.card}>
+          <h1>{quote.courseName}</h1>
+          <p className={styles.copy}>
+            Weekly plan {money(quote.schedule.coursePriceCents)}. {quote.schedule.numberOfInstallments} payments of {weekly}
+            {quote.schedule.upfrontPaymentCents > 0 ? `, plus an initial instalment of ${money(quote.schedule.upfrontPaymentCents)}` : ""}.
+            Nothing has been submitted.
+          </p>
+          <dl>
+            <div><dt>Plan total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
+            <div><dt>Initial instalment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+            <div><dt>Weekly payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+            <div><dt>First weekly debit</dt><dd>{displayDate(chosenDate)}</dd></div>
+          </dl>
+          <p className={styles.copy}>
+            The initial instalment is part of this weekly plan and is not an extra fee. Under the current Australian flow it would be a separate payment on the Sydney date of signup, after a bank account had been accepted, and only if upfront collection is switched on. The weekly payments start on the selected date and do not include that initial amount. Collection stays off in this review.
+          </p>
+          <NzPaymentCalendar
+            value={chosenDate}
+            window={academyFirstWeeklyWindow(quote)}
+            onChange={(value) => setSelectedDate(value)}
+          />
+          <p className={styles.copy} role="status">
+            {dateAllowed
+              ? `Agreement preview for this date: first weekly debit ${displayDate(chosenDate)}. The payment-plan document is not shown because these terms are not approved.`
+              : "That date is outside the Sydney signing window. The quote keeps the suggested first weekly date until a valid date is selected."}
+          </p>
+          <h2>Approval still required before a student can sign</h2>
+          <ul>
+            {(quote.signingBlockers || []).map((item) => <li key={item}>{blockerLabel(item)}</li>)}
+          </ul>
+          <Link href={listingPath}>Back to courses</Link>
+        </section>
       </CheckoutShell>
     );
   }

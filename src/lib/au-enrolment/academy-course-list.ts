@@ -68,20 +68,30 @@ export async function checkoutRequestHost() {
   return trustedCheckoutHostFrom(await headers());
 }
 
+function hostedSegment(providerCode: string) {
+  if (providerCode === "OLI") return "oli-au";
+  return providerCode.toLowerCase().replace(/_/g, "-");
+}
+
 function viewFor(providerCode: string, course: Parameters<typeof toAcademyCatalogueView>[0]) {
   const slug = String(course.slug || "");
   const checkoutPath = String(course.checkoutPath || "");
+  const segment = hostedSegment(providerCode);
   const academy = providerCode === "ACADEMYAU" && checkoutPath === `/enrol/academy-australia-au/${slug}`;
-  const hosted = providerCode !== "ACADEMYAU" && checkoutPath === `/checkout/${providerCode.toLowerCase().replace(/_/g, "-")}/${slug}`;
+  const hosted = providerCode !== "ACADEMYAU" && (
+    checkoutPath === `/checkout/${segment}/${slug}` ||
+    checkoutPath === `/enrol/${segment}/${slug}`
+  );
   if (!academy && !hosted) return null;
   const view = toAcademyCatalogueView({ ...course, checkoutPath: `/enrol/academy-australia-au/${slug}` });
   if (!view) return null;
   return { ...view, providerCode, checkoutPath };
 }
 
-export async function listHostedAuCourses(): Promise<HostedCourseList> {
+export async function listHostedAuCourses(options: { reviewProvider?: "OLI" } = {}): Promise<HostedCourseList> {
   const api = enrolmentApi();
   const host = await checkoutRequestHost();
+  const review = options.reviewProvider === "OLI" ? "?review=oli" : "";
 
   if (!api || !host) {
     return { status: "unavailable" };
@@ -89,7 +99,7 @@ export async function listHostedAuCourses(): Promise<HostedCourseList> {
 
   try {
     const response = await fetch(
-      `${api.url}/api/au/provider-checkout`,
+      `${api.url}/api/au/provider-checkout${review}`,
       {
         headers: hostedApiHeaders(api.key, host),
         cache: "no-store",
