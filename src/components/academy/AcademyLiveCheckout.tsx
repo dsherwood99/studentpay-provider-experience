@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BankSourceCapture, type BankCaptureHandle } from "@/components/academy/BankSourceCapture";
+import { OliReviewCheckout } from "@/components/academy/OliReviewCheckout";
 import { NzPaymentCalendar } from "@/components/nz-enrolment/NzPaymentCalendar";
 import { getProviderBySlug } from "@/config/providers";
 import {
@@ -54,7 +55,15 @@ type Quote = {
   courseName: string;
   agreementTitle?: string;
   agreementHtml?: string;
+  kitIncluded?: boolean;
   kitLabel: string;
+  reviewAgreement?: {
+    version: string;
+    title: string;
+    approved: boolean;
+    html: string;
+    termsReviewUrl: string;
+  } | null;
   schedule: {
     coursePriceCents: number;
     upfrontPaymentCents: number;
@@ -553,86 +562,9 @@ export function AcademyLiveCheckout({
   }
 
   if (quote.signingReady === false) {
-    const weekly = money(quote.schedule.weeklyAmountCents);
-    const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
-    const dateAllowed = selectedDateAllowed(chosenDate, quote);
-    const weeklyDate = dateAllowed ? chosenDate : quote.firstWeeklyDebitDate;
-    const initialDebitDate = quote.initialDebitDate || quote.signingDate;
-    const weeklyAgreementText = quote.paymentPlanPreview
-      ? quote.paymentPlanPreview.weeklyDebitText.replace(
-        longDate(quote.paymentPlanPreview.firstWeeklyDebitDate),
-        longDate(weeklyDate)
-      )
-      : "";
     return (
       <CheckoutShell {...shell}>
-        <section className={styles.card}>
-          <h1>{quote.courseName}</h1>
-          <p className={styles.copy}>
-            Weekly plan {money(quote.schedule.coursePriceCents)}. {quote.schedule.numberOfInstallments} payments of {weekly}
-            {quote.schedule.upfrontPaymentCents > 0 ? `, plus a separate initial debit of ${money(quote.schedule.upfrontPaymentCents)} on ${displayDate(initialDebitDate)}` : ""}.
-            Nothing has been submitted.
-          </p>
-          <dl>
-            <div><dt>Plan total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
-            {quote.schedule.upfrontPaymentCents > 0 ? (
-              <>
-                <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
-                <div><dt>Initial debit date</dt><dd>{displayDate(initialDebitDate)}</dd></div>
-              </>
-            ) : null}
-            <div><dt>Weekly payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
-            <div><dt>First weekly debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
-          </dl>
-          <p className={styles.copy}>
-            The initial debit is included in the course total. It is a separate debit on the Sydney signup date, once the plan is confirmed. The weekly payments start on the selected date and do not include that amount. Signing and collection stay off until the provider student agreement is approved.
-          </p>
-          <NzPaymentCalendar
-            value={chosenDate}
-            window={academyFirstWeeklyWindow(quote)}
-            onChange={(value) => setSelectedDate(value)}
-          />
-          {quote.paymentPlanPreview ? (
-            <>
-              <h2>StudentPay Payment Plan Agreement {quote.paymentPlanPreview.version}</h2>
-              <p className={styles.copy}>{quote.paymentPlanPreview.initialDebitText}</p>
-              <p className={styles.copy}>{weeklyAgreementText}</p>
-            </>
-          ) : null}
-          <p className={styles.copy} role="status">
-            {dateAllowed
-              ? `${quote.paymentPlanTerms?.approved
-                ? `StudentPay Payment Plan Agreement ${quote.agreements.paymentPlan} includes a $${quote.paymentPlanTerms.dishonourFee?.amount.toFixed(2)} dishonour fee for a failed payment and a $${quote.paymentPlanTerms.lateFee?.monthlyAmount} monthly late fee when a payment is more than ${quote.paymentPlanTerms.lateFee?.afterDays} days overdue.`
-                : "The StudentPay payment-plan document is not shown because these terms are not approved."} ${expectedSegment === "oli-au"
-                ? "The provider student agreement under review is OLI-AU-2026-12-15-v2. It is not approved."
-                : "The provider student agreement is still not approved."}`
-              : "That date is outside the Sydney signing window. The quote keeps the suggested first weekly date until a valid date is selected."}
-          </p>
-          {expectedSegment === "oli-au" ? (
-            <p className={styles.copy}>
-              <a href="https://enrol.academyaustralia.com/enrol/oli-au/terms">Frozen OLI full terms</a>
-            </p>
-          ) : null}
-          <p className={styles.copy}>
-            If an administration fee applies under OLI’s cooling-off policy, OLI handles that fee directly with the student. It is separate from these course payments. StudentPay will neither collect it nor deduct it from a refund.
-          </p>
-          {quote.provider?.support ? (
-            <p className={styles.copy}>
-              Student support: <a href={`mailto:${quote.provider.support.email}`}>{quote.provider.support.email}</a>
-              {" "}{quote.provider.support.phone}
-            </p>
-          ) : null}
-          {quote.notifications?.delivery === "held" && (quote.notifications.recipients || []).length > 0 ? (
-            <p className={styles.copy}>
-              Provider notifications are configured for {quote.notifications.recipients.join(" and ")}. Delivery is held during this review.
-            </p>
-          ) : null}
-          <h2>Approval still required before a student can sign</h2>
-          <ul>
-            {(quote.signingBlockers || []).map((item) => <li key={item}>{blockerLabel(item)}</li>)}
-          </ul>
-          <Link href={listingPath}>Back to courses</Link>
-        </section>
+        <OliReviewCheckout quote={quote} selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
       </CheckoutShell>
     );
   }
@@ -1158,7 +1090,7 @@ function CheckoutShell({
       <div className={styles.layout}>
         {reviewOnly ? (
           <p className={styles.previewNote} role="note">
-            Read-only review. Nothing is signed, no bank account is captured, and no plan or provider email is created.
+            Preview only. Enrolment and payments aren’t enabled.
           </p>
         ) : productionHost ? null : (
           <p className={styles.previewNote} role="note">

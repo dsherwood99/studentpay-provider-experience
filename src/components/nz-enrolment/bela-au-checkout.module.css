@@ -57,6 +57,48 @@
 
 .previewNote {
   grid-column: 1 / -1;
+  order: -2;
+}
+
+.page[data-provider="hosted-au"] {
+  overflow-x: clip;
+}
+
+.page[data-provider="hosted-au"] .brandName {
+  color: var(--checkout-accent);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  max-width: 16rem;
+}
+
+.page[data-provider="hosted-au"] .summary {
+  border-top: 3px solid var(--checkout-accent);
+}
+
+.page[data-provider="hosted-au"] .button {
+  background: var(--checkout-action);
+}
+
+.page[data-provider="hosted-au"] .field input:disabled,
+.page[data-provider="hosted-au"] .field select:disabled {
+  background: #ffffff;
+  color: var(--checkout-ink);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+@media (max-width: 639px) {
+  .page[data-provider="hosted-au"] .headerInner {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .page[data-provider="hosted-au"] .brandName {
+    max-width: 100%;
+    font-size: 1.05rem;
+  }
 }
 
 .previewNote,
