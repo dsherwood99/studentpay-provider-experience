@@ -275,7 +275,7 @@ export function AcademyLiveCheckout({
           return;
         }
         if (
-          body.provider.code === "ACADEMYAU" &&
+          body.provider?.code === "ACADEMYAU" &&
           (body.agreements.provider.version !== ACADEMYAU_AGREEMENT_VERSION ||
             body.agreements.provider.documentHash !== ACADEMYAU_AGREEMENT_HASH)
         ) {

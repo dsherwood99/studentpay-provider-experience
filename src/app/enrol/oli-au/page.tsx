@@ -29,7 +29,7 @@ export default async function OliAustraliaCoursesPage() {
       <ul>
         {listed.courses.map((course) => (
           <li key={course.slug}>
-            <Link href={course.checkoutPath}>{course.title}</Link>
+            <Link href={course.checkoutPath || `/enrol/oli-au/${course.slug}`}>{course.title}</Link>
           </li>
         ))}
       </ul>
