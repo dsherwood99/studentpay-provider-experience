@@ -262,6 +262,7 @@ export function AcademyLiveCheckout({
   expectedSegment?: string;
 }) {
   const captureRef = useRef<BankCaptureHandle>(null);
+  const submitLock = useRef(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState("");
   const [fields, setFields] = useState({
@@ -436,13 +437,14 @@ export function AcademyLiveCheckout({
   }
 
   async function reviewPlan() {
-    if (!quote || busy) return;
+    if (!quote || busy || submitLock.current) return;
     const localErrors = visibleFieldErrors(fields);
     if (Object.keys(localErrors).length > 0) {
       showFieldErrors(localErrors);
       setMessage("Check the fields marked below. Nothing was submitted.");
       return;
     }
+    submitLock.current = true;
     setBusy(true);
     setMessage("");
     setFieldErrors({});
@@ -480,19 +482,21 @@ export function AcademyLiveCheckout({
     } catch {
       setMessage("The payment plan was not prepared. No plan was created.");
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   }
 
   async function sign() {
-    if (!quote || busy || !documentHash) return;
+    if (!quote || busy || submitLock.current || !documentHash) return;
     if (!accepted) {
       setMessage("Accept the agreements before you enrol. Nothing was submitted.");
       document.getElementById("consent")?.focus();
       return;
     }
+    submitLock.current = true;
     setBusy(true);
-    setMessage("");
+    setMessage("Submitting");
     try {
       const captured = await captureRef.current?.tokenise();
       if (!captured?.ok) {
@@ -516,14 +520,16 @@ export function AcademyLiveCheckout({
     } catch {
       setMessage("Enrolment could not be confirmed. You can try again with the same details. No second plan is created.");
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   }
 
   const host = typeof window === "undefined" ? null : window.location.hostname;
   const productionHost = host == null || (
-    quote?.liveCapture === true &&
-    academyLiveHost(host)
+    quote
+      ? quote.liveCapture === true && academyLiveHost(host)
+      : expectedSegment === "academy-australia-au" && academyLiveHost(host)
   );
   const providerName = quote?.provider?.name || (expectedSegment === "oli-au" ? "Online Learning Institute" : "Academy Australia");
   const listingPath = quote?.provider?.listingPath || (expectedSegment === "oli-au" ? "/enrol/oli-au" : "/providers/academy-australia/courses");
@@ -587,7 +593,12 @@ export function AcademyLiveCheckout({
             <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id || done.payment_id}</dd></div>
             {done.payment_id ? <div><dt>Payment</dt><dd>{done.payment_id}</dd></div> : null}
             {done.salesforce?.opportunity_id ? <div><dt>Salesforce</dt><dd>{done.salesforce.opportunity_id}</dd></div> : null}
-            {done.processor === "pinch-card" || done.processor === "labelled-fixture" ? null : <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
+            {done.processor === "pinch-card" || done.processor === "labelled-fixture" ? null : quote.schedule.upfrontPaymentCents > 0 ? (
+              <>
+                <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)} on {displayDate(quote.initialDebitDate || quote.signingDate)}</dd></div>
+                <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
+              </>
+            ) : <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
           </dl>
           {done.processor === "pinch-card" || done.processor === "labelled-fixture" || done.activated ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
         </section>
@@ -636,7 +647,7 @@ export function AcademyLiveCheckout({
   }
 
   async function payNow() {
-    if (!quote || !payInFull || busy) return;
+    if (!quote || !payInFull || busy || submitLock.current) return;
     const localErrors = visibleFieldErrors(fields);
     if (Object.keys(localErrors).length > 0) {
       showFieldErrors(localErrors);
@@ -657,8 +668,9 @@ export function AcademyLiveCheckout({
         : "Sandbox card capture is not configured on this preview. Nothing was charged.");
       return;
     }
+    submitLock.current = true;
     setBusy(true);
-    setMessage("");
+    setMessage("Submitting");
     try {
       const cardToken = await createPinchCardToken({
         publishableKey: cardKey,
@@ -701,6 +713,7 @@ export function AcademyLiveCheckout({
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The card payment was not completed. Nothing was charged.");
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   }
@@ -966,8 +979,8 @@ export function AcademyLiveCheckout({
           )}
 
           {message ? <p className={message.startsWith("Payment plan prepared") ? styles.copy : styles.error} role="status">{message}</p> : null}
-          <button className={styles.button} type="submit" disabled={busy || (payingInFull ? !accepted || !card.cardholderName || !card.cardNumber || !card.expiry || !card.cvc : !planReady)}>
-            {payingInFull ? payNowLabel(payInFull?.amountCents || 0) : "Confirm Enrolment & Activate Payment Plan"}
+          <button className={styles.button} type="submit" disabled={busy || (payingInFull ? !accepted || !card.cardholderName || !card.cardNumber || !card.expiry || !card.cvc : !planReady)} aria-busy={busy}>
+            {busy ? "Submitting" : payingInFull ? payNowLabel(payInFull?.amountCents || 0) : "Confirm Enrolment & Activate Payment Plan"}
           </button>
         </form>
 
