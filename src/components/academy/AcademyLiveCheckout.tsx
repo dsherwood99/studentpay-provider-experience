@@ -40,7 +40,15 @@ type Quote = {
     listingPath: string;
     checkoutSegment: string;
     colours: { background: string; text: string; primary: string; accent: string };
+    support?: { email: string; phone: string } | null;
   };
+  paymentPlanTerms?: {
+    approved?: boolean;
+    version?: string | null;
+    lateFee?: { monthlyAmount: number; afterDays: number } | null;
+    dishonourFee?: { amount: number; per: string } | null;
+  };
+  notifications?: { recipients: string[]; delivery: string };
   liveCapture?: boolean;
   coursePath: string;
   courseName: string;
@@ -554,9 +562,25 @@ export function AcademyLiveCheckout({
           />
           <p className={styles.copy} role="status">
             {dateAllowed
-              ? `Agreement preview for this date: first weekly debit ${displayDate(chosenDate)}. The payment-plan document is not shown because these terms are not approved.`
+              ? `Agreement preview for this date: first weekly debit ${displayDate(chosenDate)}. ${quote.paymentPlanTerms?.approved
+                ? `StudentPay Payment Plan Agreement ${quote.agreements.paymentPlan} is the document that would be generated. It includes a $${quote.paymentPlanTerms.dishonourFee?.amount.toFixed(2)} dishonour fee for a failed payment and a $${quote.paymentPlanTerms.lateFee?.monthlyAmount} monthly late fee when a payment is more than ${quote.paymentPlanTerms.lateFee?.afterDays} days overdue.`
+                : "The StudentPay payment-plan document is not shown because these terms are not approved."} The provider student agreement is still not approved.`
               : "That date is outside the Sydney signing window. The quote keeps the suggested first weekly date until a valid date is selected."}
           </p>
+          <p className={styles.copy}>
+            OLI’s $50 administration fee is not part of this quote, the amount financed, or the repayment schedule. OLI handles that fee directly.
+          </p>
+          {quote.provider?.support ? (
+            <p className={styles.copy}>
+              Student support: <a href={`mailto:${quote.provider.support.email}`}>{quote.provider.support.email}</a>
+              {" "}{quote.provider.support.phone}
+            </p>
+          ) : null}
+          {quote.notifications?.delivery === "held" && (quote.notifications.recipients || []).length > 0 ? (
+            <p className={styles.copy}>
+              Provider notifications are configured for {quote.notifications.recipients.join(" and ")}. Delivery is held during this review.
+            </p>
+          ) : null}
           <h2>Approval still required before a student can sign</h2>
           <ul>
             {(quote.signingBlockers || []).map((item) => <li key={item}>{blockerLabel(item)}</li>)}
