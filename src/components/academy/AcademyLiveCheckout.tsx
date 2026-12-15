@@ -603,9 +603,16 @@ export function AcademyLiveCheckout({
             {dateAllowed
               ? `${quote.paymentPlanTerms?.approved
                 ? `StudentPay Payment Plan Agreement ${quote.agreements.paymentPlan} includes a $${quote.paymentPlanTerms.dishonourFee?.amount.toFixed(2)} dishonour fee for a failed payment and a $${quote.paymentPlanTerms.lateFee?.monthlyAmount} monthly late fee when a payment is more than ${quote.paymentPlanTerms.lateFee?.afterDays} days overdue.`
-                : "The StudentPay payment-plan document is not shown because these terms are not approved."} The provider student agreement is still not approved.`
+                : "The StudentPay payment-plan document is not shown because these terms are not approved."} ${expectedSegment === "oli-au"
+                ? "The provider student agreement under review is OLI-AU-2026-12-15-v2. It is not approved."
+                : "The provider student agreement is still not approved."}`
               : "That date is outside the Sydney signing window. The quote keeps the suggested first weekly date until a valid date is selected."}
           </p>
+          {expectedSegment === "oli-au" ? (
+            <p className={styles.copy}>
+              <a href="https://enrol.academyaustralia.com/enrol/oli-au/terms">Frozen OLI full terms</a>
+            </p>
+          ) : null}
           <p className={styles.copy}>
             If an administration fee applies under OLI’s cooling-off policy, OLI handles that fee directly with the student. It is separate from these course payments. StudentPay will neither collect it nor deduct it from a refund.
           </p>
