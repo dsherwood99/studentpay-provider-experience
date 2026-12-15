@@ -568,7 +568,7 @@ export function AcademyLiveCheckout({
               : "That date is outside the Sydney signing window. The quote keeps the suggested first weekly date until a valid date is selected."}
           </p>
           <p className={styles.copy}>
-            OLI’s $50 administration fee is not part of this quote, the amount financed, or the repayment schedule. OLI handles that fee directly.
+            If an administration fee applies under OLI’s cooling-off policy, OLI handles that fee directly with the student. It is separate from these course payments. StudentPay will neither collect it nor deduct it from a refund.
           </p>
           {quote.provider?.support ? (
             <p className={styles.copy}>
