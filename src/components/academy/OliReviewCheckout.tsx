@@ -122,9 +122,9 @@ export function OliReviewCheckout({
 }) {
   const [openDoc, setOpenDoc] = useState<null | "plan" | "student">(null);
   const [method, setMethod] = useState<"payment_plan" | "pay_now">("payment_plan");
-  const payingInFull = method === "pay_now";
   const payNowCents = quote.paymentMethods?.payInFull?.amountCents;
   const payNowAmount = Number.isInteger(payNowCents) && (payNowCents || 0) > 0 ? payNowCents || 0 : null;
+  const payingInFull = method === "pay_now" && payNowAmount != null;
   const weekly = money(quote.schedule.weeklyAmountCents);
   const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
   const dateAllowed = selectedDateAllowed(chosenDate, quote);
@@ -158,14 +158,16 @@ export function OliReviewCheckout({
           <h2>How would you like to pay?</h2>
           <fieldset className={styles.choiceGrid}>
             <legend className={styles.choiceLegend}>How would you like to pay?</legend>
-            <label className={styles.choiceCard} data-choice="pay-in-full" data-selected={payingInFull ? "true" : undefined}>
-              <input type="radio" name="how-to-pay" checked={payingInFull} onChange={() => setMethod("pay_now")} />
-              <span className={styles.choiceCardMain}>
-                <strong>Pay Now</strong>
-                {payNowAmount ? <em>{money(payNowAmount)}</em> : null}
-                <span className={styles.choiceCardBody}>One-off payment. No weekly plan and no direct debit.</span>
-              </span>
-            </label>
+            {payNowAmount ? (
+              <label className={styles.choiceCard} data-choice="pay-in-full" data-selected={payingInFull ? "true" : undefined}>
+                <input type="radio" name="how-to-pay" checked={payingInFull} onChange={() => setMethod("pay_now")} />
+                <span className={styles.choiceCardMain}>
+                  <strong>Pay Now</strong>
+                  <em>{money(payNowAmount)}</em>
+                  <span className={styles.choiceCardBody}>One-off payment. No weekly plan and no direct debit.</span>
+                </span>
+              </label>
+            ) : null}
             <label className={styles.choiceCard} data-choice="payment-plan" data-selected={payingInFull ? undefined : "true"}>
               <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => setMethod("payment_plan")} />
               <span className={styles.choiceCardMain}>

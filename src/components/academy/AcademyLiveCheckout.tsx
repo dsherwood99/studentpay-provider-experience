@@ -135,6 +135,9 @@ type EnrolmentResponse = {
   outcome?: string;
   email_status?: string | null;
   payment_status?: string | null;
+  opportunity_id?: string | null;
+  pinch?: { status?: string | null };
+  schedule?: { upfrontPaymentCents?: number; firstPaymentDate?: string };
 };
 
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "NT", "ACT"] as const;
@@ -254,6 +257,38 @@ function storageKey(coursePath: string) {
   return `academy-live:${coursePath}`;
 }
 
+function cardResult(done: EnrolmentResponse) {
+  return done.processor === "pinch-card"
+    || done.processor === "labelled-fixture"
+    || done.outcome === "confirmed"
+    || done.outcome === "pending"
+    || done.outcome === "uncertain";
+}
+
+function resultHeading(done: EnrolmentResponse) {
+  if (done.outcome === "uncertain" || done.pinch?.status === "uncertain" || done.pinch?.status === "review") {
+    return cardResult(done) ? "Card payment not confirmed" : "Payment plan not confirmed";
+  }
+  if (cardResult(done)) return done.confirmed ? "Pay Now confirmed" : "Card payment pending";
+  return done.activated ? "Payment plan confirmed" : "Enrolment saved";
+}
+
+function resultCopy(done: EnrolmentResponse) {
+  if (done.outcome === "uncertain" || done.pinch?.status === "uncertain" || done.pinch?.status === "review") {
+    return cardResult(done)
+      ? "The card payment is not confirmed. Returning checks this payment and does not start another charge."
+      : "The payment plan is not confirmed. Returning checks this enrolment and does not start another plan.";
+  }
+  if (cardResult(done)) {
+    return done.confirmed
+      ? "The card payment is confirmed. No payment plan or subscription was created. Returning shows this enrolment and does not charge the card again."
+      : "The card payment is pending. Confirmation waits until Pinch accepts it. Returning shows this payment and does not create a second charge.";
+  }
+  return done.activated
+    ? "The payment plan is confirmed. Returning shows this enrolment and does not create a second plan."
+    : "The enrolment is saved. Activation is still pending, and returning does not create a second plan.";
+}
+
 export function AcademyLiveCheckout({
   courseSlug,
   expectedSegment = "academy-australia-au",
@@ -336,12 +371,16 @@ export function AcademyLiveCheckout({
           planHtml?: string;
           selectedDate?: string;
           payNowPending?: boolean;
+          payNowResume?: boolean;
+          planResume?: boolean;
+          result?: EnrolmentResponse;
           fields?: typeof fields;
         };
         if (parsed.method === "pay_in_full" || parsed.method === "payment_plan") setMethod(parsed.method);
         const restorePlan = parsed.method !== "pay_in_full";
         if (parsed.idempotencyKey) setIdempotencyKey(parsed.idempotencyKey);
-        if (parsed.payNowPending && parsed.idempotencyKey && body.paymentMethods?.payInFull?.amountCents) {
+        const resumePayNow = parsed.payNowResume === true || parsed.payNowPending === true;
+        if (resumePayNow && parsed.idempotencyKey && body.paymentMethods?.payInFull?.amountCents) {
           const status = await fetch("/api/studentpay/au-enrolments", {
             method: "POST",
             headers: { "content-type": "application/json", "idempotency-key": parsed.idempotencyKey },
@@ -357,7 +396,20 @@ export function AcademyLiveCheckout({
             }),
           });
           const resumed = await status.json() as EnrolmentResponse;
-          if (!cancelled && resumed.payment_id && resumed.subscription_id == null) setDone(resumed);
+          if (!cancelled && (resumed.payment_id || resumed.outcome === "uncertain" || resumed.outcome === "pending" || resumed.outcome === "confirmed") && resumed.subscription_id == null) {
+            setDone(resumed);
+          } else if (!cancelled && parsed.result?.enrolment_id) {
+            setDone(parsed.result);
+          }
+        }
+        if (!resumePayNow && parsed.planResume && parsed.enrolmentId && parsed.recoveryToken) {
+          const status = await fetch(`/api/studentpay/au-enrolments?id=${encodeURIComponent(parsed.enrolmentId)}`, {
+            headers: { "x-enrolment-recovery": parsed.recoveryToken },
+            cache: "no-store",
+          });
+          const resumed = await status.json() as EnrolmentResponse;
+          if (!cancelled && resumed.enrolment_id) setDone(resumed);
+          else if (!cancelled && parsed.result?.enrolment_id) setDone(parsed.result);
         }
         if (restorePlan && parsed.enrolmentId) setEnrolmentId(parsed.enrolmentId);
         if (restorePlan && parsed.recoveryToken) setRecoveryToken(parsed.recoveryToken);
@@ -389,8 +441,12 @@ export function AcademyLiveCheckout({
       planHtml?: string;
       selectedDate?: string;
       payNowPending?: boolean;
+      payNowResume?: boolean;
+      planResume?: boolean;
+      result?: EnrolmentResponse;
     }) {
     if (!quote) return;
+    const payNowResume = next.payNowResume === true || next.payNowPending === true;
     sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
       idempotencyKey,
       method,
@@ -399,7 +455,10 @@ export function AcademyLiveCheckout({
       documentHash: next.documentHash ?? documentHash,
       planHtml: next.planHtml ?? planHtml,
       selectedDate: next.selectedDate ?? selectedDate,
-      payNowPending: next.payNowPending === true,
+      payNowPending: payNowResume,
+      payNowResume,
+      planResume: next.planResume === true,
+      result: next.result,
       fields,
     }));
   }
@@ -511,8 +570,14 @@ export function AcademyLiveCheckout({
       });
       if (!result) return;
       if (result.body.recovery_token) setRecoveryToken(result.body.recovery_token);
-      if (result.body.activated === true || result.body.salesforce?.opportunity_id) {
-        sessionStorage.removeItem(storageKey(quote.coursePath));
+      const planUncertain = result.body.pinch?.status === "uncertain" || result.body.pinch?.status === "review";
+      if (result.body.activated === true || result.body.salesforce?.opportunity_id || planUncertain) {
+        remember({
+          enrolmentId: result.body.enrolment_id,
+          recoveryToken: result.body.recovery_token || recoveryToken,
+          planResume: true,
+          result: result.body,
+        });
         setDone(result.body);
         return;
       }
@@ -579,28 +644,20 @@ export function AcademyLiveCheckout({
     return (
       <CheckoutShell {...shell}>
         <section className={styles.card}>
-          <h1>{done.processor === "pinch-card" || done.processor === "labelled-fixture"
-            ? (done.confirmed ? "Pay Now confirmed" : "Card payment pending")
-            : done.activated ? "Payment plan confirmed" : "Enrolment saved"}</h1>
-          <p className={styles.copy}>{done.processor === "pinch-card" || done.processor === "labelled-fixture"
-            ? (done.confirmed
-              ? "The card payment is confirmed. No payment plan or subscription was created. Returning does not charge the card again."
-              : "The card payment is pending. Confirmation and the provider email wait until Pinch confirms it. Returning does not create a second charge.")
-            : done.activated
-            ? "The payment plan is confirmed. Returning to this page does not create a second plan."
-            : "The enrolment is saved. Activation is still pending, and no second plan is created if you return."}</p>
+          <h1>{resultHeading(done)}</h1>
+          <p className={styles.copy}>{resultCopy(done)}</p>
           <dl>
             <div><dt>Reference</dt><dd>{done.enrolment_reference || done.enrolment_id || done.payment_id}</dd></div>
             {done.payment_id ? <div><dt>Payment</dt><dd>{done.payment_id}</dd></div> : null}
-            {done.salesforce?.opportunity_id ? <div><dt>Salesforce</dt><dd>{done.salesforce.opportunity_id}</dd></div> : null}
-            {done.processor === "pinch-card" || done.processor === "labelled-fixture" ? null : quote.schedule.upfrontPaymentCents > 0 ? (
+            {(done.salesforce?.opportunity_id || done.opportunity_id) ? <div><dt>Salesforce</dt><dd>{done.salesforce?.opportunity_id || done.opportunity_id}</dd></div> : null}
+            {cardResult(done) ? null : (done.schedule?.upfrontPaymentCents ?? quote.schedule.upfrontPaymentCents) > 0 ? (
               <>
-                <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)} on {displayDate(quote.initialDebitDate || quote.signingDate)}</dd></div>
-                <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
+                <div><dt>Initial debit</dt><dd>{money(done.schedule?.upfrontPaymentCents ?? quote.schedule.upfrontPaymentCents)} on {displayDate(quote.initialDebitDate || quote.signingDate)}</dd></div>
+                <div><dt>First weekly debit</dt><dd>{displayDate(done.schedule?.firstPaymentDate || selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
               </>
-            ) : <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
+            ) : <div><dt>First weekly debit</dt><dd>{displayDate(done.schedule?.firstPaymentDate || selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
           </dl>
-          {done.processor === "pinch-card" || done.processor === "labelled-fixture" || done.activated ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
+          {cardResult(done) || done.activated ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
         </section>
       </CheckoutShell>
     );
@@ -692,20 +749,16 @@ export function AcademyLiveCheckout({
         return;
       }
       if (result.body.outcome === "uncertain") {
-        setMessage(result.body.message || "The card payment could not be confirmed. Do not submit another card yet. Return to this checkout to check the existing payment.");
+        remember({ enrolmentId: result.body.enrolment_id || "", payNowResume: true, result: result.body });
+        setDone(result.body);
         return;
       }
       if (result.body.declined) {
         setMessage(result.body.message || "The card payment was declined. Nothing was enrolled.");
         return;
       }
-      if (result.body.pending && result.body.subscription_id == null) {
-        remember({ enrolmentId: result.body.enrolment_id || "", payNowPending: true });
-        setDone(result.body);
-        return;
-      }
-      if (result.body.confirmed && result.body.subscription_id == null) {
-        sessionStorage.removeItem(storageKey(quote.coursePath));
+      if ((result.body.pending || result.body.confirmed) && result.body.subscription_id == null) {
+        remember({ enrolmentId: result.body.enrolment_id || "", payNowResume: true, result: result.body });
         setDone(result.body);
         return;
       }

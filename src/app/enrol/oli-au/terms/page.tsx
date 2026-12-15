@@ -17,7 +17,7 @@ const VERSION = "OLI-TERMS-2025-12-23";
 const EXPECTED_HASH = "b5ae4df7c21fdd1ea5596408369b22d9c499375635c61e27ec131a1ab870b80a";
 
 export const metadata = {
-  title: "Frozen terms | Online Learning Institute",
+  title: { absolute: "Frozen terms | Online Learning Institute" },
   robots: { index: false, follow: false },
 };
 

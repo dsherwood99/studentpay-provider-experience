@@ -8,7 +8,7 @@ export async function generateMetadata({
   const { courseSlug } = await params;
   const title = courseSlug.replace(/-/g, " ");
   return {
-    title: `${title} | Online Learning Institute`,
+    title: { absolute: `${title} | Online Learning Institute` },
     robots: { index: false, follow: false },
   };
 }

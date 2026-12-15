@@ -1,8 +1,19 @@
+import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 import { listHostedAuCourses } from "@/lib/au-enrolment/academy-course-list";
 
+const pageStyle = {
+  "--checkout-background": "#F9F7F3",
+  "--checkout-ink": "#1C1C1C",
+  "--checkout-muted": "#5c534e",
+  "--checkout-action": "#2C67C9",
+  "--checkout-accent": "#2C67C9",
+} as CSSProperties;
+
 export const metadata = {
-  title: "Courses | Online Learning Institute",
+  title: { absolute: "Online Learning Institute" },
   robots: { index: false, follow: false },
 };
 
@@ -23,17 +34,28 @@ export default async function OliAustraliaCoursesPage() {
   }
 
   return (
-    <main>
-      <h1>{listed.providerName}</h1>
-      <p>Choose a course. A weekly plan can be reviewed here. Signing stays closed until the provider terms are approved.</p>
-      <p><Link href="/enrol/oli-au/terms">Frozen OLI full terms</Link></p>
-      <ul>
-        {listed.courses.map((course) => (
-          <li key={course.slug}>
-            <Link href={course.checkoutPath || `/enrol/oli-au/${course.slug}`}>{course.title}</Link>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <div className={styles.page} data-provider="hosted-au" data-shared-au-checkout="" style={pageStyle}>
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <span className={styles.brandName}>{listed.providerName}</span>
+          <p className={styles.powered}>
+            <Image src="/studentpay/studentpay-mark.jpg" alt="" width={1024} height={768} className={styles.poweredMark} />
+            <span>Powered by StudentPay</span>
+          </p>
+        </div>
+      </header>
+      <main style={{ width: "min(760px, calc(100% - 32px))", margin: "24px auto 48px" }}>
+        <h1>{listed.providerName}</h1>
+        <p>Choose a course. A weekly plan can be reviewed here. Signing stays closed until the provider terms are approved.</p>
+        <p><Link href="/enrol/oli-au/terms">Frozen OLI full terms</Link></p>
+        <ul>
+          {listed.courses.map((course) => (
+            <li key={course.slug}>
+              <Link href={course.checkoutPath || `/enrol/oli-au/${course.slug}`}>{course.title}</Link>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </div>
   );
 }

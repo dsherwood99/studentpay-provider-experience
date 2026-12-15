@@ -56,6 +56,30 @@ function enrolmentBody(body: Record<string, unknown>, coursePath: string) {
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
+  const enrolmentId = requestUrl.searchParams.get("id") || "";
+  if (enrolmentId) {
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(enrolmentId)) return held();
+    const host = checkoutHost(request);
+    const config = enrolmentConfig();
+    if (!config.configured || !host) return unavailable();
+    const recovery = request.headers.get("x-enrolment-recovery") || "";
+    try {
+      const response = await fetch(
+        `${config.url}/api/au/enrolments?id=${encodeURIComponent(enrolmentId)}`,
+        {
+          headers: hostedApiHeaders(config.key, host, recovery ? { "x-enrolment-recovery": recovery } : {}),
+          cache: "no-store",
+        },
+      );
+      const body = await response.json();
+      return Response.json(body, { status: response.status, headers: { "cache-control": "no-store" } });
+    } catch {
+      return Response.json(
+        { ok: false, message: "The enrolment could not be read. Nothing further was submitted." },
+        { status: 503, headers: { "cache-control": "no-store" } },
+      );
+    }
+  }
   const course = requestUrl.searchParams.get("course") || "";
   const review = requestUrl.searchParams.get("review") === "oli" ? "&review=oli" : "";
   if (!/^[a-z0-9-]{3,80}$/.test(course) || course.includes("--")) return held();
