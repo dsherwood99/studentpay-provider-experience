@@ -62,7 +62,15 @@ type Quote = {
     numberOfInstallments: number;
   };
   signingDate: string;
+  initialDebitDate?: string | null;
   firstWeeklyDebitDate: string;
+  paymentPlanPreview?: {
+    version: string;
+    initialDebitDate: string;
+    firstWeeklyDebitDate: string;
+    initialDebitText: string;
+    weeklyDebitText: string;
+  } | null;
   firstWeeklyWindow?: {
     startIso?: string;
     endIso?: string;
@@ -208,6 +216,17 @@ function Mark({ required = false, optional = false }: { required?: boolean; opti
 function displayDate(iso: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
+}
+
+function longDate(iso: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  return new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
 }
 
 function blockerLabel(code: string) {
@@ -537,33 +556,53 @@ export function AcademyLiveCheckout({
     const weekly = money(quote.schedule.weeklyAmountCents);
     const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
     const dateAllowed = selectedDateAllowed(chosenDate, quote);
+    const weeklyDate = dateAllowed ? chosenDate : quote.firstWeeklyDebitDate;
+    const initialDebitDate = quote.initialDebitDate || quote.signingDate;
+    const weeklyAgreementText = quote.paymentPlanPreview
+      ? quote.paymentPlanPreview.weeklyDebitText.replace(
+        longDate(quote.paymentPlanPreview.firstWeeklyDebitDate),
+        longDate(weeklyDate)
+      )
+      : "";
     return (
       <CheckoutShell {...shell}>
         <section className={styles.card}>
           <h1>{quote.courseName}</h1>
           <p className={styles.copy}>
             Weekly plan {money(quote.schedule.coursePriceCents)}. {quote.schedule.numberOfInstallments} payments of {weekly}
-            {quote.schedule.upfrontPaymentCents > 0 ? `, plus an initial instalment of ${money(quote.schedule.upfrontPaymentCents)}` : ""}.
+            {quote.schedule.upfrontPaymentCents > 0 ? `, plus a separate initial debit of ${money(quote.schedule.upfrontPaymentCents)} on ${displayDate(initialDebitDate)}` : ""}.
             Nothing has been submitted.
           </p>
           <dl>
             <div><dt>Plan total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
-            <div><dt>Initial instalment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+            {quote.schedule.upfrontPaymentCents > 0 ? (
+              <>
+                <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+                <div><dt>Initial debit date</dt><dd>{displayDate(initialDebitDate)}</dd></div>
+              </>
+            ) : null}
             <div><dt>Weekly payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
-            <div><dt>First weekly debit</dt><dd>{displayDate(chosenDate)}</dd></div>
+            <div><dt>First weekly debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
           </dl>
           <p className={styles.copy}>
-            The initial instalment is part of this weekly plan and is not an extra fee. Under the current Australian flow it would be a separate payment on the Sydney date of signup, after a bank account had been accepted, and only if upfront collection is switched on. The weekly payments start on the selected date and do not include that initial amount. Collection stays off in this review.
+            The initial debit is included in the course total. It is a separate debit on the Sydney signup date, once the plan is confirmed. The weekly payments start on the selected date and do not include that amount. Signing and collection stay off until the provider student agreement is approved.
           </p>
           <NzPaymentCalendar
             value={chosenDate}
             window={academyFirstWeeklyWindow(quote)}
             onChange={(value) => setSelectedDate(value)}
           />
+          {quote.paymentPlanPreview ? (
+            <>
+              <h2>StudentPay Payment Plan Agreement {quote.paymentPlanPreview.version}</h2>
+              <p className={styles.copy}>{quote.paymentPlanPreview.initialDebitText}</p>
+              <p className={styles.copy}>{weeklyAgreementText}</p>
+            </>
+          ) : null}
           <p className={styles.copy} role="status">
             {dateAllowed
-              ? `Agreement preview for this date: first weekly debit ${displayDate(chosenDate)}. ${quote.paymentPlanTerms?.approved
-                ? `StudentPay Payment Plan Agreement ${quote.agreements.paymentPlan} is the document that would be generated. It includes a $${quote.paymentPlanTerms.dishonourFee?.amount.toFixed(2)} dishonour fee for a failed payment and a $${quote.paymentPlanTerms.lateFee?.monthlyAmount} monthly late fee when a payment is more than ${quote.paymentPlanTerms.lateFee?.afterDays} days overdue.`
+              ? `${quote.paymentPlanTerms?.approved
+                ? `StudentPay Payment Plan Agreement ${quote.agreements.paymentPlan} includes a $${quote.paymentPlanTerms.dishonourFee?.amount.toFixed(2)} dishonour fee for a failed payment and a $${quote.paymentPlanTerms.lateFee?.monthlyAmount} monthly late fee when a payment is more than ${quote.paymentPlanTerms.lateFee?.afterDays} days overdue.`
                 : "The StudentPay payment-plan document is not shown because these terms are not approved."} The provider student agreement is still not approved.`
               : "That date is outside the Sydney signing window. The quote keeps the suggested first weekly date until a valid date is selected."}
           </p>
