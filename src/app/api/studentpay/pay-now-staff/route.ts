@@ -1,5 +1,5 @@
 import { hostedApiHeaders } from "@/lib/au-enrolment/academy-course-list";
-import { payNowStaffHostAllowed, payNowStaffReference } from "@/lib/au-enrolment/pay-now-staff";
+import { payNowStaffContact, payNowStaffHostAllowed, payNowStaffReference } from "@/lib/au-enrolment/pay-now-staff";
 
 export const runtime = "nodejs";
 
@@ -17,9 +17,12 @@ export async function POST(request: Request) {
   const key = (process.env.AU_ENROLMENT_API_KEY || "").trim();
   if (!url || !key) return hidden("config");
   let reference = "";
+  let contactId = "";
   try {
     const body = await request.json();
     reference = payNowStaffReference(String(body?.reference || "")) || "";
+    if (body?.contactId) contactId = payNowStaffContact(String(body.contactId)) || "";
+    if (body?.contactId && !contactId) return hidden("contact");
   } catch {
     reference = "";
   }
@@ -27,7 +30,7 @@ export async function POST(request: Request) {
   const response = await fetch(`${url}/api/au/pay-now-reconcile`, {
     method: "POST",
     headers: hostedApiHeaders(key, "enrol.academyaustralia.com", { "content-type": "application/json" }),
-    body: JSON.stringify({ reference }),
+    body: JSON.stringify(contactId ? { reference, contactId } : { reference }),
     cache: "no-store",
   });
   const payload = await response.json().catch(() => ({}));

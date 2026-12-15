@@ -1,8 +1,3 @@
-const STAFF_REFERENCES = new Set([
-  "PN-f46740375485ee9a",
-  "PN-41afcd8ab23d8daf",
-]);
-
 const PUBLIC_HOSTS = new Set([
   "studentpay-academy-australia-demo.vercel.app",
   "enrol.academyaustralia.com",
@@ -27,5 +22,10 @@ export function payNowStaffHostAllowed(host: string) {
 
 export function payNowStaffReference(reference: string) {
   const value = String(reference || "").trim();
-  return STAFF_REFERENCES.has(value) ? value : null;
+  return /^PN-[a-f0-9]{16}$/.test(value) ? value : null;
+}
+
+export function payNowStaffContact(contactId: string) {
+  const value = String(contactId || "").trim();
+  return /^[a-zA-Z0-9]{15,18}$/.test(value) ? value : null;
 }
