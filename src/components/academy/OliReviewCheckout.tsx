@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NzPaymentCalendar } from "@/components/nz-enrolment/NzPaymentCalendar";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
-import { cadenceAdverb, cadenceTitle } from "@/lib/au-enrolment/cadence";
+import { cadenceAdverb, cadencePeriod, cadenceTitle } from "@/lib/au-enrolment/cadence";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
 type ReviewQuote = {
@@ -129,6 +129,7 @@ export function OliReviewCheckout({
   const payingInFull = method === "pay_now" && payNowAmount != null;
   const weekly = money(quote.schedule.weeklyAmountCents);
   const adverb = cadenceAdverb(quote.schedule.paymentFrequency);
+  const period = cadencePeriod(quote.schedule.paymentFrequency);
   const cadence = cadenceTitle(quote.schedule.paymentFrequency);
   const hasInitialDebit = quote.schedule.upfrontPaymentCents > 0;
   const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
@@ -177,7 +178,7 @@ export function OliReviewCheckout({
               <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => setMethod("payment_plan")} />
               <span className={styles.choiceCardMain}>
                 <strong>Payment plan</strong>
-                <em>{weekly}<span className={styles.choiceCardPeriod}> per {adverb}</span></em>
+                <em>{weekly}<span className={styles.choiceCardPeriod}> per {period}</span></em>
                 <span className={styles.choiceCardBody}>
                   {quote.schedule.numberOfInstallments} {adverb} payments.
                   {hasInitialDebit
@@ -367,7 +368,7 @@ export function OliReviewCheckout({
         ) : (
           <>
             <p className={styles.price}>{weekly}</p>
-            <p className={styles.priceLabel}>per {adverb}</p>
+            <p className={styles.priceLabel}>per {period}</p>
             <dl>
               <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
               {hasInitialDebit ? (

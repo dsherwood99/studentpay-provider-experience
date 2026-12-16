@@ -12,7 +12,7 @@ import {
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
-import { cadenceAdverb, cadenceTitle } from "@/lib/au-enrolment/cadence";
+import { cadenceAdverb, cadencePeriod, cadenceTitle } from "@/lib/au-enrolment/cadence";
 import { createPinchCardToken } from "@/lib/provider-experience/pinch-capture";
 import {
   clearedCheckoutForMethodChange,
@@ -667,6 +667,7 @@ export function AcademyLiveCheckout({
 
   const weekly = money(quote.schedule.weeklyAmountCents);
   const adverb = cadenceAdverb(quote.schedule.paymentFrequency);
+  const period = cadencePeriod(quote.schedule.paymentFrequency);
   const cadence = cadenceTitle(quote.schedule.paymentFrequency);
   const captureKey = productionHost && (quote.publishableKey || "").startsWith("pk_live_")
     ? quote.publishableKey || ""
@@ -819,7 +820,7 @@ export function AcademyLiveCheckout({
                 <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => selectMethod("payment_plan")} />
                 <span className={styles.choiceCardMain}>
                   <strong>Payment plan</strong>
-                  <em>{weekly}<span className={styles.choiceCardPeriod}> per {adverb}</span></em>
+                  <em>{weekly}<span className={styles.choiceCardPeriod}> per {period}</span></em>
                   <span className={styles.choiceCardBody}>
                     {quote.schedule.numberOfInstallments} {adverb} payments.
                     {quote.schedule.upfrontPaymentCents > 0
@@ -1068,7 +1069,7 @@ export function AcademyLiveCheckout({
           ) : (
             <>
               <p className={styles.price}>{weekly}</p>
-              <p className={styles.priceLabel}>per {adverb}</p>
+              <p className={styles.priceLabel}>per {period}</p>
               <dl>
                 <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
                 <div><dt>Upfront payment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
