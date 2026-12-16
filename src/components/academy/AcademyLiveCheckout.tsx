@@ -12,6 +12,7 @@ import {
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
+import { cadenceAdverb, cadenceTitle } from "@/lib/au-enrolment/cadence";
 import { createPinchCardToken } from "@/lib/provider-experience/pinch-capture";
 import {
   clearedCheckoutForMethodChange,
@@ -69,6 +70,7 @@ type Quote = {
     upfrontPaymentCents: number;
     weeklyAmountCents: number;
     numberOfInstallments: number;
+    paymentFrequency?: string;
   };
   signingDate: string;
   initialDebitDate?: string | null;
@@ -653,9 +655,9 @@ export function AcademyLiveCheckout({
             {cardResult(done) ? null : (done.schedule?.upfrontPaymentCents ?? quote.schedule.upfrontPaymentCents) > 0 ? (
               <>
                 <div><dt>Initial debit</dt><dd>{money(done.schedule?.upfrontPaymentCents ?? quote.schedule.upfrontPaymentCents)} on {displayDate(quote.initialDebitDate || quote.signingDate)}</dd></div>
-                <div><dt>First weekly debit</dt><dd>{displayDate(done.schedule?.firstPaymentDate || selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
+                <div><dt>First {cadenceAdverb(quote.schedule.paymentFrequency)} debit</dt><dd>{displayDate(done.schedule?.firstPaymentDate || selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
               </>
-            ) : <div><dt>First weekly debit</dt><dd>{displayDate(done.schedule?.firstPaymentDate || selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
+            ) : <div><dt>First {cadenceAdverb(quote.schedule.paymentFrequency)} debit</dt><dd>{displayDate(done.schedule?.firstPaymentDate || selectedDate || quote.firstWeeklyDebitDate)}</dd></div>}
           </dl>
           {cardResult(done) || done.activated ? null : <p className={styles.copy}>A debit does not start until StudentPay confirms this enrolment.</p>}
         </section>
@@ -664,6 +666,8 @@ export function AcademyLiveCheckout({
   }
 
   const weekly = money(quote.schedule.weeklyAmountCents);
+  const adverb = cadenceAdverb(quote.schedule.paymentFrequency);
+  const cadence = cadenceTitle(quote.schedule.paymentFrequency);
   const captureKey = productionHost && (quote.publishableKey || "").startsWith("pk_live_")
     ? quote.publishableKey || ""
     : "";
@@ -815,9 +819,9 @@ export function AcademyLiveCheckout({
                 <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => selectMethod("payment_plan")} />
                 <span className={styles.choiceCardMain}>
                   <strong>Payment plan</strong>
-                  <em>{weekly}<span className={styles.choiceCardPeriod}> per week</span></em>
+                  <em>{weekly}<span className={styles.choiceCardPeriod}> per {adverb}</span></em>
                   <span className={styles.choiceCardBody}>
-                    {quote.schedule.numberOfInstallments} weekly payments.
+                    {quote.schedule.numberOfInstallments} {adverb} payments.
                     {quote.schedule.upfrontPaymentCents > 0
                       ? ` Upfront instalment ${money(quote.schedule.upfrontPaymentCents)}, separate from paying in full.`
                       : " No upfront instalment."}
@@ -897,10 +901,12 @@ export function AcademyLiveCheckout({
 
           {payingInFull ? null : <section id="repayment-date" className={styles.card}>
             <h2>Payment details</h2>
-            <p className={styles.cardIntro}>There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it.</p>
+            <p className={styles.cardIntro}>{quote.schedule.upfrontPaymentCents > 0
+              ? `The initial debit of ${money(quote.schedule.upfrontPaymentCents)} is collected on the signup date, separately from the first ${adverb} debit. A debit does not start until you enrol and StudentPay confirms it.`
+              : "There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it."}</p>
             <div className={styles.paymentGrid}>
               <div role="group" aria-labelledby="firstPaymentDate-label" aria-describedby="firstPaymentDate-hint firstPaymentDate-help">
-                <p className={styles.dateLabel} id="firstPaymentDate-label">First weekly payment date<Mark required /></p>
+                <p className={styles.dateLabel} id="firstPaymentDate-label">First {adverb} payment date<Mark required /></p>
                 <p className={styles.dateHint} id="firstPaymentDate-hint">
                   {academyFirstWeeklyWindow(quote).policy === "sydney_today_plus_2_to_15_weekdays"
                     ? `DD/MM/YYYY. Monday to Friday from ${academyFirstWeeklyWindow(quote).startLabel} to ${academyFirstWeeklyWindow(quote).endLabel}.`
@@ -921,7 +927,7 @@ export function AcademyLiveCheckout({
                     setDocumentHash("");
                     setPlanHtml("");
                     setAccepted(false);
-                    setMessage("The first weekly date changed. Review the payment plan again before you enrol.");
+                    setMessage(`The first ${adverb} date changed. Review the payment plan again before you enrol.`);
                     const raw = sessionStorage.getItem(storageKey(quote.coursePath));
                     const parsed = raw ? JSON.parse(raw) as Record<string, unknown> : {};
                     sessionStorage.setItem(storageKey(quote.coursePath), JSON.stringify({
@@ -1062,13 +1068,13 @@ export function AcademyLiveCheckout({
           ) : (
             <>
               <p className={styles.price}>{weekly}</p>
-              <p className={styles.priceLabel}>per week</p>
+              <p className={styles.priceLabel}>per {adverb}</p>
               <dl>
                 <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
                 <div><dt>Upfront payment</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
-                <div><dt>Weekly repayments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+                <div><dt>{cadence} repayments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
                 <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div>
-                <div><dt>First weekly debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
+                <div><dt>First {adverb} debit</dt><dd>{displayDate(selectedDate || quote.firstWeeklyDebitDate)}</dd></div>
               </dl>
               <p className={styles.copy}>{quote.schedule.upfrontPaymentCents === 0
                 ? "There is no upfront payment. A debit does not start until you enrol and StudentPay confirms it."

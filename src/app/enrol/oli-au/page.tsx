@@ -49,7 +49,7 @@ export default async function OliAustraliaCoursesPage() {
         <h1>{listed.providerName}</h1>
         <p>
           <strong>{listed.courses.length} {listed.courses.length === 1 ? "course" : "courses"}.</strong>{" "}
-          A weekly plan can be reviewed here. Signing stays closed until the provider terms are approved.
+          A payment plan can be reviewed here. Signing stays closed until the provider terms are approved.
         </p>
         <p><Link href="/enrol/oli-au/terms">Frozen OLI full terms</Link></p>
         <HostedCatalogueGroups courses={listed.courses} categoryColour={listed.categoryColour} />

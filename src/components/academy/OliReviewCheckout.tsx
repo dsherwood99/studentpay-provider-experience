@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NzPaymentCalendar } from "@/components/nz-enrolment/NzPaymentCalendar";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
+import { cadenceAdverb, cadenceTitle } from "@/lib/au-enrolment/cadence";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
 type ReviewQuote = {
@@ -15,6 +16,7 @@ type ReviewQuote = {
     upfrontPaymentCents: number;
     weeklyAmountCents: number;
     numberOfInstallments: number;
+    paymentFrequency?: string;
   };
   signingDate: string;
   initialDebitDate?: string | null;
@@ -126,6 +128,9 @@ export function OliReviewCheckout({
   const payNowAmount = Number.isInteger(payNowCents) && (payNowCents || 0) > 0 ? payNowCents || 0 : null;
   const payingInFull = method === "pay_now" && payNowAmount != null;
   const weekly = money(quote.schedule.weeklyAmountCents);
+  const adverb = cadenceAdverb(quote.schedule.paymentFrequency);
+  const cadence = cadenceTitle(quote.schedule.paymentFrequency);
+  const hasInitialDebit = quote.schedule.upfrontPaymentCents > 0;
   const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
   const dateAllowed = selectedDateAllowed(chosenDate, quote);
   const weeklyDate = dateAllowed ? chosenDate : quote.firstWeeklyDebitDate;
@@ -164,7 +169,7 @@ export function OliReviewCheckout({
                 <span className={styles.choiceCardMain}>
                   <strong>Pay Now</strong>
                   <em>{money(payNowAmount)}</em>
-                  <span className={styles.choiceCardBody}>One-off payment. No weekly plan and no direct debit.</span>
+                  <span className={styles.choiceCardBody}>One-off payment. No payment plan and no direct debit.</span>
                 </span>
               </label>
             ) : null}
@@ -172,9 +177,12 @@ export function OliReviewCheckout({
               <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => setMethod("payment_plan")} />
               <span className={styles.choiceCardMain}>
                 <strong>Payment plan</strong>
-                <em>{weekly}<span className={styles.choiceCardPeriod}> per week</span></em>
+                <em>{weekly}<span className={styles.choiceCardPeriod}> per {adverb}</span></em>
                 <span className={styles.choiceCardBody}>
-                  {quote.schedule.numberOfInstallments} weekly payments. Initial debit {money(quote.schedule.upfrontPaymentCents)}.
+                  {quote.schedule.numberOfInstallments} {adverb} payments.
+                  {hasInitialDebit
+                    ? ` Initial debit ${money(quote.schedule.upfrontPaymentCents)}, separate from the ${adverb} payments.`
+                    : " No upfront payment."}
                 </span>
                 <small>Plan total {money(quote.schedule.coursePriceCents)}</small>
               </span>
@@ -231,11 +239,13 @@ export function OliReviewCheckout({
         {payingInFull ? null : <section id="payment-details" className={styles.card}>
           <h2>Payment details</h2>
           <p className={styles.cardIntro}>
-            The initial debit of {money(quote.schedule.upfrontPaymentCents)} is scheduled on {displayDate(initialDebitDate)}, the Sydney signup date, once the plan is confirmed. It stays fixed when you choose another weekly date.
+            {hasInitialDebit
+              ? `The initial debit of ${money(quote.schedule.upfrontPaymentCents)} is scheduled on ${displayDate(initialDebitDate)}, the Sydney signup date, once the plan is confirmed. It stays fixed when you choose another ${adverb} date.`
+              : `There is no upfront payment. The first ${adverb} debit is the date selected below.`}
           </p>
           <div className={styles.paymentGrid}>
             <div role="group" aria-labelledby="firstPaymentDate-label">
-              <p className={styles.dateLabel} id="firstPaymentDate-label">First weekly debit</p>
+              <p className={styles.dateLabel} id="firstPaymentDate-label">First {adverb} debit</p>
               <p className={styles.dateHint}>
                 The eight-day rule suggests {displayDate(quote.firstWeeklyDebitDate)}. The date you accept is the eligible day you select.
               </p>
@@ -244,7 +254,7 @@ export function OliReviewCheckout({
                 <strong>{displayDate(weeklyDate)}</strong>
               </p>
               <p className={styles.dateHelp}>Highlighted dates can be selected. Choose another to change this date.</p>
-              {!dateAllowed ? <p className={styles.error}>That date is outside the Sydney signing window. The quote keeps the suggested first weekly date.</p> : null}
+              {!dateAllowed ? <p className={styles.error}>That date is outside the Sydney signing window. The quote keeps the suggested first {adverb} date.</p> : null}
             </div>
             <NzPaymentCalendar
               value={chosenDate}
@@ -352,21 +362,29 @@ export function OliReviewCheckout({
           <>
             <p className={styles.price}>{payNowAmount ? money(payNowAmount) : ""}</p>
             <p className={styles.priceLabel}>Pay Now</p>
-            <p className={styles.copy}>One-off payment. This does not create a weekly plan or a direct debit.</p>
+            <p className={styles.copy}>One-off payment. This does not create a payment plan or a direct debit.</p>
           </>
         ) : (
           <>
             <p className={styles.price}>{weekly}</p>
-            <p className={styles.priceLabel}>per week</p>
+            <p className={styles.priceLabel}>per {adverb}</p>
             <dl>
               <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
-              <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
-              <div><dt>Initial debit date</dt><dd>{displayDate(initialDebitDate)}</dd></div>
-              <div><dt>Weekly payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
-              <div><dt>First weekly debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
+              {hasInitialDebit ? (
+                <>
+                  <div><dt>Initial debit</dt><dd>{money(quote.schedule.upfrontPaymentCents)}</dd></div>
+                  <div><dt>Initial debit date</dt><dd>{displayDate(initialDebitDate)}</dd></div>
+                </>
+              ) : (
+                <div><dt>Upfront payment</dt><dd>{money(0)}</dd></div>
+              )}
+              <div><dt>{cadence} payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+              <div><dt>First {adverb} debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
               {quote.kitIncluded ? <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div> : null}
             </dl>
-            <p className={styles.copy}>The initial debit is included in the course total. Weekly payments start on the selected date.</p>
+            <p className={styles.copy}>{hasInitialDebit
+              ? `The initial debit is included in the course total. ${cadence} payments start on the selected date.`
+              : `There is no upfront payment. ${cadence} payments start on the selected date.`}</p>
           </>
         )}
         {quote.provider?.support ? (
@@ -394,12 +412,14 @@ export function OliReviewCheckout({
                 <p>Awaiting use at enrolment. Nothing on this page is signed.</p>
                 {quote.paymentPlanPreview ? (
                   <>
-                    <p>{quote.paymentPlanPreview.initialDebitText}</p>
+                    {quote.paymentPlanPreview.initialDebitText ? <p>{quote.paymentPlanPreview.initialDebitText}</p> : null}
                     <p>{weeklyAgreementText}</p>
                   </>
                 ) : (
                   <p>
-                    Initial debit {money(quote.schedule.upfrontPaymentCents)} on {displayDate(initialDebitDate)}. First weekly debit {displayDate(weeklyDate)}.
+                    {hasInitialDebit
+                      ? `Initial debit ${money(quote.schedule.upfrontPaymentCents)} on ${displayDate(initialDebitDate)}. First ${adverb} debit ${displayDate(weeklyDate)}.`
+                      : `${quote.schedule.numberOfInstallments} ${adverb} payments of ${weekly}. No upfront payment. First ${adverb} debit ${displayDate(weeklyDate)}.`}
                   </p>
                 )}
                 {feeText ? <p>{feeText}</p> : null}
