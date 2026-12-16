@@ -15,7 +15,7 @@ const GAP_LABELS: Record<string, string> = {
 
 function periodLabel(frequency: CatalogueCourseView["frequency"]) {
   if (frequency === "fortnightly") return "fortnightly";
-  if (frequency === "monthly") return "monthly";
+  if (frequency === "monthly") return "Monthly (every 30 days)";
   return "weekly";
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NzPaymentCalendar } from "@/components/nz-enrolment/NzPaymentCalendar";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
-import { cadenceAdverb, cadencePeriod, cadenceTitle } from "@/lib/au-enrolment/cadence";
+import { addIsoDays, cadenceAdverb, cadenceIntervalDays, cadencePeriod, cadenceStudentLabel, cadenceTitle } from "@/lib/au-enrolment/cadence";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
 type ReviewQuote = {
@@ -131,10 +131,13 @@ export function OliReviewCheckout({
   const adverb = cadenceAdverb(quote.schedule.paymentFrequency);
   const period = cadencePeriod(quote.schedule.paymentFrequency);
   const cadence = cadenceTitle(quote.schedule.paymentFrequency);
+  const studentLabel = cadenceStudentLabel(quote.schedule.paymentFrequency);
+  const monthly = adverb === "monthly";
   const hasInitialDebit = quote.schedule.upfrontPaymentCents > 0;
   const chosenDate = selectedDate || quote.firstWeeklyDebitDate;
   const dateAllowed = selectedDateAllowed(chosenDate, quote);
   const weeklyDate = dateAllowed ? chosenDate : quote.firstWeeklyDebitDate;
+  const nextDebit = addIsoDays(weeklyDate, cadenceIntervalDays(quote.schedule.paymentFrequency));
   const initialDebitDate = quote.initialDebitDate || quote.signingDate;
   const listingPath = quote.provider?.listingPath || "/enrol/oli-au";
   const planVersion = quote.agreements.paymentPlan || quote.paymentPlanPreview?.version || "";
@@ -178,9 +181,9 @@ export function OliReviewCheckout({
               <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => setMethod("payment_plan")} />
               <span className={styles.choiceCardMain}>
                 <strong>Payment plan</strong>
-                <em>{weekly}<span className={styles.choiceCardPeriod}> per {period}</span></em>
+                <em>{weekly}{monthly ? <span className={styles.choiceCardPeriod}> {studentLabel}</span> : <span className={styles.choiceCardPeriod}> per {period}</span>}</em>
                 <span className={styles.choiceCardBody}>
-                  {quote.schedule.numberOfInstallments} {adverb} payments.
+                  {monthly ? `${quote.schedule.numberOfInstallments} payments. ${studentLabel}.` : `${quote.schedule.numberOfInstallments} ${adverb} payments.`}
                   {hasInitialDebit
                     ? ` Initial debit ${money(quote.schedule.upfrontPaymentCents)}, separate from the ${adverb} payments.`
                     : " No upfront payment."}
@@ -246,7 +249,7 @@ export function OliReviewCheckout({
           </p>
           <div className={styles.paymentGrid}>
             <div role="group" aria-labelledby="firstPaymentDate-label">
-              <p className={styles.dateLabel} id="firstPaymentDate-label">First {adverb} debit</p>
+              <p className={styles.dateLabel} id="firstPaymentDate-label">First {monthly ? studentLabel : adverb} debit</p>
               <p className={styles.dateHint}>
                 The eight-day rule suggests {displayDate(quote.firstWeeklyDebitDate)}. The date you accept is the eligible day you select.
               </p>
@@ -368,7 +371,7 @@ export function OliReviewCheckout({
         ) : (
           <>
             <p className={styles.price}>{weekly}</p>
-            <p className={styles.priceLabel}>per {period}</p>
+            <p className={styles.priceLabel}>{monthly ? studentLabel : `per ${period}`}</p>
             <dl>
               <div><dt>Course total</dt><dd>{money(quote.schedule.coursePriceCents)}</dd></div>
               {hasInitialDebit ? (
@@ -379,8 +382,9 @@ export function OliReviewCheckout({
               ) : (
                 <div><dt>Upfront payment</dt><dd>{money(0)}</dd></div>
               )}
-              <div><dt>{cadence} payments</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
-              <div><dt>First {adverb} debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
+              <div><dt>{monthly ? studentLabel : `${cadence} payments`}</dt><dd>{quote.schedule.numberOfInstallments} × {weekly}</dd></div>
+              <div><dt>First {monthly ? studentLabel : adverb} debit</dt><dd>{displayDate(weeklyDate)}</dd></div>
+              {nextDebit ? <div><dt>Next debit</dt><dd>{displayDate(nextDebit)}</dd></div> : null}
               {quote.kitIncluded ? <div><dt>Kit</dt><dd>{quote.kitLabel}</dd></div> : null}
             </dl>
             <p className={styles.copy}>{hasInitialDebit
