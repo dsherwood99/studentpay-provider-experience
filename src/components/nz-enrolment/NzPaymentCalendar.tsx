@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   addCalendarMonths,
+  availablePaymentWeeks,
   formatMonthLabel,
   nzPaymentCalendarPanels,
 } from "@/lib/nz-enrolment/payment-calendar";
@@ -15,19 +16,22 @@ type Props = {
   value: string;
   window: FirstPaymentDateWindow;
   onChange: (iso: string) => void;
+  availableWeeks?: boolean;
 };
 
-export function NzPaymentCalendar({ value, window, onChange }: Props) {
+export function NzPaymentCalendar({ value, window, onChange, availableWeeks = false }: Props) {
   const capped = Boolean(window.min && window.max);
   const [viewMonth, setViewMonth] = useState(value || window.min || "");
-  const panels = useMemo(
-    () =>
-      nzPaymentCalendarPanels({
-        window,
-        anchor: capped ? value || window.min || viewMonth : viewMonth || value,
-      }),
-    [capped, value, viewMonth, window],
-  );
+  const panels = useMemo(() => {
+    if (availableWeeks) {
+      const weeks = availablePaymentWeeks({ window });
+      if (weeks.length > 0) return weeks;
+    }
+    return nzPaymentCalendarPanels({
+      window,
+      anchor: capped ? value || window.min || viewMonth : viewMonth || value,
+    });
+  }, [availableWeeks, capped, value, viewMonth, window]);
 
   function move(iso: string, direction: number) {
     const selectable = panels

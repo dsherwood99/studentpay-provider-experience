@@ -5,6 +5,8 @@ import Link from "next/link";
 import { NzPaymentCalendar } from "@/components/nz-enrolment/NzPaymentCalendar";
 import { academyFirstWeeklyWindow, selectedDateAllowed } from "@/lib/au-enrolment/academy-date";
 import { addIsoDays, cadenceAdverb, cadenceIntervalDays, cadencePeriod, cadenceStudentLabel, cadenceTitle } from "@/lib/au-enrolment/cadence";
+import { PaymentMethodSelector } from "@/components/academy/PaymentMethodSelector";
+import { StudentDetailsFields } from "@/components/academy/StudentDetailsFields";
 import styles from "@/components/nz-enrolment/bela-au-checkout.module.css";
 
 type ReviewQuote = {
@@ -62,8 +64,6 @@ type ReviewQuote = {
     termsReviewUrl: string;
   } | null;
 };
-
-const STATES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "NT", "ACT"] as const;
 
 function money(cents: number) {
   return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
@@ -165,79 +165,38 @@ export function OliReviewCheckout({
 
         <section id="how-to-pay" className={styles.card}>
           <h2>How would you like to pay?</h2>
-          <fieldset className={styles.choiceGrid}>
-            <legend className={styles.choiceLegend}>How would you like to pay?</legend>
-            {payNowAmount ? (
-              <label className={styles.choiceCard} data-choice="pay-in-full" data-selected={payingInFull ? "true" : undefined}>
-                <input type="radio" name="how-to-pay" checked={payingInFull} onChange={() => setMethod("pay_now")} />
-                <span className={styles.choiceCardMain}>
-                  <strong>Pay Now</strong>
-                  <em>{money(payNowAmount)}</em>
-                  <span className={styles.choiceCardBody}>One-off payment. No payment plan and no direct debit.</span>
-                </span>
-              </label>
-            ) : null}
-            <label className={styles.choiceCard} data-choice="payment-plan" data-selected={payingInFull ? undefined : "true"}>
-              <input type="radio" name="how-to-pay" checked={!payingInFull} onChange={() => setMethod("payment_plan")} />
-              <span className={styles.choiceCardMain}>
-                <strong>Payment plan</strong>
-                <em>{weekly}{monthly ? <span className={styles.choiceCardPeriod}> {studentLabel}</span> : <span className={styles.choiceCardPeriod}> per {period}</span>}</em>
-                <span className={styles.choiceCardBody}>
-                  {monthly ? `${quote.schedule.numberOfInstallments} payments. ${studentLabel}.` : `${quote.schedule.numberOfInstallments} ${adverb} payments.`}
-                  {hasInitialDebit
-                    ? ` Initial debit ${money(quote.schedule.upfrontPaymentCents)}, separate from the ${adverb} payments.`
-                    : " No upfront payment."}
-                </span>
-                <small>Plan total {money(quote.schedule.coursePriceCents)}</small>
-              </span>
-            </label>
-          </fieldset>
+          <PaymentMethodSelector
+            payNowCents={payNowAmount}
+            weeklyCents={quote.schedule.weeklyAmountCents}
+            installments={quote.schedule.numberOfInstallments}
+            upfrontCents={quote.schedule.upfrontPaymentCents}
+            totalCents={quote.schedule.coursePriceCents}
+            frequency={quote.schedule.paymentFrequency}
+            selected={payingInFull ? "pay_in_full" : "payment_plan"}
+            onSelect={(next) => setMethod(next === "pay_in_full" ? "pay_now" : "payment_plan")}
+            groupName="oli-how-to-pay"
+          />
         </section>
 
         <section id="your-details" className={styles.card} aria-disabled="true">
           <h2>Student details</h2>
           <p className={styles.cardIntro}>This preview shows the enrolment form. Details are not collected or saved.</p>
-          <div className={styles.pair}>
-            <label className={styles.field} htmlFor="oli-firstName"><span>Legal first name</span>
-              <input id="oli-firstName" disabled autoComplete="off" value="" />
-            </label>
-            <label className={styles.field} htmlFor="oli-lastName"><span>Legal last name</span>
-              <input id="oli-lastName" disabled autoComplete="off" value="" />
-            </label>
-          </div>
-          <label className={styles.field} htmlFor="oli-dateOfBirth"><span>Date of birth</span>
-            <input id="oli-dateOfBirth" disabled type="text" placeholder="dd/mm/yyyy" autoComplete="off" value="" />
-          </label>
-          <label className={styles.field} htmlFor="oli-email"><span>Email</span>
-            <input id="oli-email" disabled type="email" autoComplete="off" value="" />
-          </label>
-          <label className={styles.field} htmlFor="oli-mobile"><span>Mobile number</span>
-            <input id="oli-mobile" disabled type="tel" autoComplete="off" placeholder="Australian mobile, such as 0412 345 678" value="" />
-          </label>
-          <label className={styles.field} htmlFor="oli-addressLine1"><span>Street address</span>
-            <input id="oli-addressLine1" disabled autoComplete="off" value="" />
-          </label>
-          <label className={styles.field} htmlFor="oli-addressLine2"><span>Address line 2, if you have one</span>
-            <input id="oli-addressLine2" disabled autoComplete="off" value="" />
-          </label>
-          <div className={styles.pair}>
-            <label className={styles.field} htmlFor="oli-suburb"><span>Suburb</span>
-              <input id="oli-suburb" disabled autoComplete="off" value="" />
-            </label>
-            <label className={styles.field} htmlFor="oli-state"><span>State</span>
-              <select id="oli-state" disabled value="VIC">
-                {STATES.map((state) => <option key={state} value={state}>{state}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className={styles.pair}>
-            <label className={styles.field} htmlFor="oli-postcode"><span>Postcode</span>
-              <input id="oli-postcode" disabled inputMode="numeric" autoComplete="off" value="" />
-            </label>
-            <label className={styles.field} htmlFor="oli-country"><span>Country</span>
-              <input id="oli-country" disabled value="Australia" />
-            </label>
-          </div>
+          <StudentDetailsFields
+            idPrefix="oli-"
+            disabled
+            values={{
+              firstName: "",
+              lastName: "",
+              dateOfBirth: "",
+              email: "",
+              mobile: "",
+              addressLine1: "",
+              addressLine2: "",
+              suburb: "",
+              state: "",
+              postcode: "",
+            }}
+          />
         </section>
 
         {payingInFull ? null : <section id="payment-details" className={styles.card}>
@@ -261,12 +220,12 @@ export function OliReviewCheckout({
               {!dateAllowed ? <p className={styles.error}>That date is outside the Sydney signing window. The quote keeps the suggested first {adverb} date.</p> : null}
             </div>
             <NzPaymentCalendar
+              availableWeeks
               value={chosenDate}
               window={academyFirstWeeklyWindow(quote)}
               onChange={(value) => setSelectedDate(value)}
             />
           </div>
-          <p className={styles.secureNote}>Secure payment setup powered by StudentPay.</p>
         </section>}
 
         <section id="agreements" className={styles.card}>
@@ -435,7 +394,7 @@ export function OliReviewCheckout({
                 <p>Version {quote.reviewAgreement?.version || "OLI-AU-2026-12-15-v2"}. Awaiting approval. This preview cannot be signed.</p>
                 {quote.reviewAgreement?.html ? <IsolatedHtml html={quote.reviewAgreement.html} /> : null}
                 <p>
-                  <a href={quote.reviewAgreement?.termsReviewUrl || "https://enrol.academyaustralia.com/enrol/oli-au/terms"}>
+                  <a href={quote.reviewAgreement?.termsReviewUrl || "https://enrol.onlinelearninginstitute.com.au/enrol/oli-au/terms"}>
                     Frozen OLI full terms
                   </a>
                 </p>

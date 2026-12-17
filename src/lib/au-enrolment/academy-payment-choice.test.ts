@@ -5,6 +5,7 @@ import {
   clearedCheckoutForMethodChange,
   planConfirmationReady,
   visibleLivePayNowOffer,
+  visibleOliTestPayNowOffer,
   visiblePayInFullOffer,
 } from "./academy-payment-choice.ts";
 
@@ -27,21 +28,36 @@ test("live Academy hosts never show the sandbox pay-in-full price", () => {
   assert.equal(shown?.live, false);
 });
 
-test("the live host shows only the one-dollar Makeup Pay Now offer", () => {
+test("the live host shows the approved Pay Now card offer", () => {
   const dollar = {
     payInFull: { available: true, live: true, sandbox: false, amountCents: 100, processor: "pinch-card" },
   };
   assert.equal(visibleLivePayNowOffer(dollar, true)?.amountCents, 100);
   assert.equal(visibleLivePayNowOffer(dollar, false), null);
   assert.equal(visiblePayInFullOffer(dollar, true), null);
-  const planPrice = {
-    payInFull: { available: true, live: true, sandbox: false, amountCents: 120000, processor: "pinch-card" },
+  const catalogue = {
+    payInFull: { available: true, live: true, sandbox: false, amountCents: 208450, processor: "pinch-card" },
   };
-  assert.equal(visibleLivePayNowOffer(planPrice, true), null);
+  assert.equal(visibleLivePayNowOffer(catalogue, true)?.amountCents, 208450);
   const disabled = {
     payInFull: { available: false, live: false, amountCents: 100, reason: "pay_now_not_enabled" },
   };
   assert.equal(visibleLivePayNowOffer(disabled, true), null);
+});
+
+test("the OLI test checkout shows only its one-dollar card offer", () => {
+  const offer = {
+    payInFull: { available: true, live: true, sandbox: false, amountCents: 100, processor: "pinch-card" },
+  };
+  assert.equal(
+    visibleOliTestPayNowOffer(offer, "enrol.onlinelearninginstitute.com.au", "/enrol/oli-au/oli-au-test")?.amountCents,
+    100,
+  );
+  assert.equal(visibleOliTestPayNowOffer(offer, "enrol.academyaustralia.com", "/enrol/oli-au/oli-au-test"), null);
+  assert.equal(visibleOliTestPayNowOffer(offer, "enrol.onlinelearninginstitute.com.au", "/enrol/oli-au/oli-au-1277"), null);
+  assert.equal(visibleOliTestPayNowOffer({
+    payInFull: { available: false, live: false, amountCents: 296450, processor: "pinch-card" },
+  }, "enrol.onlinelearninginstitute.com.au", "/enrol/oli-au/oli-au-test"), null);
 });
 
 test("plan confirmation waits for the prepared agreement, consent and bank capture", () => {

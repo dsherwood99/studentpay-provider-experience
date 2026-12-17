@@ -27,11 +27,14 @@ export function academyCatalogueSlug(coursePath: string): string | null {
   return path ? path.slice(PREFIX.length) : null;
 }
 
+const OLI_AU_TEST_COURSE_PATH = "/enrol/oli-au/oli-au-test";
+
 /** Course paths the site may forward. The API still checks the hostname. */
 export function forwardableAuCoursePath(coursePath: string): string | null {
   const academy = academyCatalogueCoursePath(coursePath);
   if (academy) return academy;
   const clean = String(coursePath || "").split("?")[0].split("#")[0];
+  if (clean === OLI_AU_TEST_COURSE_PATH) return clean;
   if (!/^\/checkout\/[a-z0-9-]{3,40}\/[a-z0-9-]{3,80}$/.test(clean) || clean.includes("--")) {
     return null;
   }

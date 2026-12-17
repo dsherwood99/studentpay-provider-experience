@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nzPaymentCalendarPanels } from "./payment-calendar.ts";
+import { availablePaymentWeeks, nzPaymentCalendarPanels } from "./payment-calendar.ts";
 
 test("keeps a full Monday grid and leaves dates outside the New Zealand window unselectable", () => {
   const panels = nzPaymentCalendarPanels({
@@ -65,4 +65,25 @@ test("shows two even month grids for an uncapped New Zealand window", () => {
   const decemberFirst = panels[1]?.weeks.flat().find((day) => day.iso === "2026-12-01");
   assert.equal(decemberFirst?.inMonth, true);
   assert.equal(decemberFirst?.selectable, true);
+});
+
+test("shows only the weeks that contain a selectable first payment date", () => {
+  const panels = availablePaymentWeeks({
+    window: { min: "2026-12-20", max: "2027-01-02", weekdaysOnly: true },
+  });
+  assert.equal(panels.length, 1);
+  assert.equal(panels[0]?.label, "December 2026 – January 2027");
+  assert.equal(panels[0]?.weeks.length, 2);
+  const days = panels[0]?.weeks.flat() ?? [];
+  assert.equal(days.length, 14);
+  assert.equal(days[0]?.iso, "2026-12-21");
+  for (const iso of ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]) {
+    assert.equal(days.find((day) => day.iso === iso)?.selectable, true, iso);
+  }
+  assert.equal(days.find((day) => day.iso === "2026-12-26")?.selectable, false);
+  assert.equal(days.find((day) => day.iso === "2026-12-27")?.selectable, false);
+  assert.equal(days.find((day) => day.iso === "2027-01-01")?.inMonth, true);
+  assert.equal(days.find((day) => day.iso === "2027-01-02")?.selectable, false);
+  assert.equal(days.some((day) => day.iso === "2026-12-14"), false);
+  assert.equal(days.some((day) => day.iso === "2027-01-04"), false);
 });

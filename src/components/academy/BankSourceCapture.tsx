@@ -79,20 +79,22 @@ export const BankSourceCapture = forwardRef<BankCaptureHandle, { publishableKey:
     }), [accountName, accountNumber, bsb, disabled, failed, publishableKey, ready]);
 
     return (
-      <div className="flex flex-col gap-3">
+      <>
         <label className={styles.field}>
           <span>Account name</span>
           <input autoComplete="off" disabled={disabled} value={accountName} onChange={(event) => setAccountName(event.target.value)} />
         </label>
-        <label className={styles.field}>
-          <span>BSB</span>
-          <input inputMode="numeric" autoComplete="off" disabled={disabled} value={bsb} onChange={(event) => setBsb(digits(event.target.value, 6))} />
-        </label>
-        <label className={styles.field}>
-          <span>Account number</span>
-          <input inputMode="numeric" autoComplete="off" disabled={disabled} value={accountNumber} onChange={(event) => setAccountNumber(digits(event.target.value, 9))} />
-        </label>
-      </div>
+        <div className={styles.pair}>
+          <label className={styles.field}>
+            <span>BSB</span>
+            <input inputMode="numeric" autoComplete="off" disabled={disabled} value={bsb} onChange={(event) => setBsb(digits(event.target.value, 6))} />
+          </label>
+          <label className={styles.field}>
+            <span>Account number</span>
+            <input inputMode="numeric" autoComplete="off" disabled={disabled} value={accountNumber} onChange={(event) => setAccountNumber(digits(event.target.value, 9))} />
+          </label>
+        </div>
+      </>
     );
   },
 );
