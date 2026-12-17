@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuDemoNotice } from "@/components/au-enrolment/AuDemoNotice";
+import { HostedCatalogueGroups } from "@/components/courses/HostedCatalogueGroups";
 import { CatalogueCourseCard } from "@/components/courses/CatalogueCourseCard";
 import { CatalogueUnavailable } from "@/components/courses/CatalogueUnavailable";
 import { CourseCard } from "@/components/courses/CourseCard";
@@ -11,6 +12,8 @@ import {
   ACADEMY_AU_PLAN_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
+import { publicAcademyCheckoutHref } from "@/lib/au-enrolment/academy-catalogue-path";
+import { checkoutRequestHost, listHostedAuCourses } from "@/lib/au-enrolment/academy-course-list";
 import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { listCatalogueCourses } from "@/lib/provider-experience/catalogue-server";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
@@ -37,6 +40,21 @@ export default async function CourseCataloguePage({
   }
 
   const catalogueMode = isCatalogueProvider(provider);
+  const requestHost = provider.slug === "academy-australia" ? await checkoutRequestHost() : "";
+  const academyList = provider.slug === "academy-australia"
+    ? await listHostedAuCourses()
+    : { status: "skipped" as const };
+
+  if (academyList.status === "closed" || (academyList.status === "ready" && academyList.providerCode !== "ACADEMYAU")) {
+    notFound();
+  }
+
+  if (academyList.status === "unavailable") {
+    return (
+      <CatalogueUnavailable provider={provider} code="catalogue_unavailable" />
+    );
+  }
+
   const catalogueLoad = catalogueMode
     ? await listCatalogueCourses(provider)
     : null;
@@ -52,10 +70,14 @@ export default async function CourseCataloguePage({
   const legacyCourses = catalogueMode
     ? []
     : getCoursesByProvider(provider.code);
-  const courseCount = catalogueMode
-    ? catalogueCourses.length
-    : legacyCourses.length;
-  const academyMarkets = provider.slug === "academy-australia" && !catalogueMode;
+  const academyCourses = academyList.status === "ready" ? academyList.courses : [];
+  const academySalesforce = academyList.status === "ready";
+  const academyMarkets = provider.slug === "academy-australia" && !catalogueMode && !academySalesforce;
+  const courseCount = academySalesforce
+    ? academyCourses.length
+    : catalogueMode
+      ? catalogueCourses.length
+      : legacyCourses.length;
 
   return (
     <div className="course-catalogue-page">
@@ -74,7 +96,7 @@ export default async function CourseCataloguePage({
             <h1>Find the right course for your future.</h1>
 
             <p>
-              {catalogueMode
+              {catalogueMode || academySalesforce
                 ? `Explore current ${provider.name} courses and payment plans.`
                 : academyMarkets
                   ? "Australia and New Zealand each have one payment plan. The other pages are sample course pages."
@@ -86,9 +108,18 @@ export default async function CourseCataloguePage({
         </div>
       </section>
 
-      <section className="course-catalogue-content">
+      <section className="course-catalogue-content course-catalogue-content--wide">
         <div className="page-shell">
-          {academyMarkets ? (
+          {academySalesforce ? (
+            <div className="course-catalogue-toolbar">
+              <div>
+                <strong>
+                  {courseCount} {courseCount === 1 ? "course" : "courses"}
+                </strong>
+                <span>Prices are the current {provider.name} payment plans.</span>
+              </div>
+            </div>
+          ) : academyMarkets ? (
             <div className="au-plan-list">
               <article className="au-plan-card">
                 <p className="au-plan-card__kicker">Australia</p>
@@ -132,6 +163,15 @@ export default async function CourseCataloguePage({
             <h2 id="sample-courses">Sample course pages</h2>
           ) : null}
 
+          {academySalesforce ? (
+            <HostedCatalogueGroups
+              courses={academyCourses.map((course) => ({
+                ...course,
+                checkoutPath: publicAcademyCheckoutHref(course.checkoutPath || "", requestHost),
+              }))}
+              categoryColour={academyList.status === "ready" ? academyList.categoryColour : ""}
+            />
+          ) : (
           <div className="course-grid">
             {catalogueMode
               ? catalogueCourses.map((course) => (
@@ -149,6 +189,7 @@ export default async function CourseCataloguePage({
                   />
                 ))}
           </div>
+          )}
         </div>
       </section>
     </div>

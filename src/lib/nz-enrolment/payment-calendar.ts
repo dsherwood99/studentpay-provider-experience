@@ -82,6 +82,58 @@ function weeksForMonth(
   return weeks;
 }
 
+function utcDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function isoFromDate(date: Date) {
+  return isoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+
+function mondayOnOrBefore(iso: string) {
+  const date = utcDate(iso);
+  const lead = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - lead);
+  return date;
+}
+
+/**
+ * Monday-start weeks that contain a selectable first-payment date.
+ * A week that crosses a month stays in one row, so a short window
+ * does not open a second full month.
+ */
+export function availablePaymentWeeks(input: {
+  window: FirstPaymentDateWindow;
+}): NzCalendarPanel[] {
+  if (!isIsoCalendarDate(input.window.min) || !isIsoCalendarDate(input.window.max)) {
+    return [];
+  }
+  const selectable = (iso: string) => isFirstPaymentDateInWindow(iso, input.window);
+  const cursor = mondayOnOrBefore(input.window.min);
+  const last = utcDate(input.window.max);
+  const weeks: NzCalendarWeek[] = [];
+  while (cursor <= last && weeks.length < 8) {
+    const days: NzCalendarDay[] = [];
+    for (let index = 0; index < 7; index += 1) {
+      const day = new Date(cursor);
+      day.setUTCDate(cursor.getUTCDate() + index);
+      const iso = isoFromDate(day);
+      days.push({ iso, inMonth: true, selectable: selectable(iso) });
+    }
+    if (days.some((day) => day.selectable)) weeks.push(days);
+    cursor.setUTCDate(cursor.getUTCDate() + 7);
+  }
+  const selectableDays = weeks.flat().filter((day) => day.selectable);
+  if (selectableDays.length === 0) return [];
+  const startMonth = monthStart(selectableDays[0].iso);
+  const endMonth = monthStart(selectableDays[selectableDays.length - 1].iso);
+  const label = startMonth === endMonth
+    ? formatMonthLabel(startMonth)
+    : `${formatMonthLabel(startMonth)} – ${formatMonthLabel(endMonth)}`;
+  return [{ month: startMonth, label, weeks }];
+}
+
 function monthsInWindow(window: FirstPaymentDateWindow): string[] {
   if (!window.min || !window.max) {
     return [];
