@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AuEnrolmentCheckout } from "@/components/au-enrolment/AuEnrolmentCheckout";
+import { NzApiEnrolPage } from "@/components/nz-api-demo/NzApiEnrolPage";
 import { CatalogueUnavailable } from "@/components/courses/CatalogueUnavailable";
 import { CatalogueEnrolmentForm } from "@/components/enrolment/CatalogueEnrolmentForm";
 import { getCourseBySlug } from "@/config/courses";
@@ -13,6 +14,11 @@ import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { getCatalogueCourse } from "@/lib/provider-experience/catalogue-server";
 import { isAcademyProductionDemo } from "@/lib/provider-experience/checkout";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
+import {
+  isNzApiDemoCourse,
+  isNzApiDemoRouteEnabled,
+  NZ_API_DEMO_COURSE_NAME,
+} from "@/lib/nz-api-demo/course";
 
 type SandboxEnrolPageProps = {
   params: Promise<{
@@ -28,6 +34,15 @@ export async function generateMetadata({
   params,
 }: SandboxEnrolPageProps): Promise<Metadata> {
   const { providerSlug, courseSlug } = await params;
+  if (isNzApiDemoCourse(providerSlug, courseSlug)) {
+    return {
+      title: `${NZ_API_DEMO_COURSE_NAME} enrolment`,
+      description:
+        "Academy Australia New Zealand Enrolment Integration demonstration.",
+      robots: { index: false, follow: false },
+    };
+  }
+
   const course = getAuPaymentPlanCourseForProvider(providerSlug, courseSlug);
 
   if (!course) {
@@ -73,6 +88,13 @@ export default async function SandboxEnrolPage({
         course={auPaymentPlanCourse}
       />
     );
+  }
+
+  if (provider && isNzApiDemoCourse(provider.slug, courseSlug)) {
+    if (!isNzApiDemoRouteEnabled(provider.slug)) {
+      notFound();
+    }
+    return <NzApiEnrolPage />;
   }
 
   if (isCatalogueProvider(provider)) {

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ACADEMY_AU_PLAN_PATH,
+  ACADEMY_NZ_API_PLAN_PATH,
   ACADEMY_NZ_CHECKOUT_PATH,
 } from "@/lib/academy-markets";
 
@@ -139,8 +140,11 @@ export function AcademyAustraliaHomePage() {
             </article>
             <article className="aa-markets__card">
               <p className="aa-script">New Zealand</p>
-              <h3>Course demo coming soon</h3>
-              <p>The New Zealand API integration demo will be added here.</p>
+              <h3>Makeup Artistry — Demo</h3>
+              <p>NZD $5 total, payable upfront or over two weekly instalments of $2.50.</p>
+              <Link href={ACADEMY_NZ_API_PLAN_PATH} className="button button--primary">
+                Review the New Zealand plan
+              </Link>
             </article>
           </div>
         </div>
