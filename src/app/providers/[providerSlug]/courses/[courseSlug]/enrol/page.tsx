@@ -27,6 +27,7 @@ type SandboxEnrolPageProps = {
   }>;
   searchParams: Promise<{
     payment?: string;
+    dda?: string;
   }>;
 };
 
@@ -62,7 +63,7 @@ export default async function SandboxEnrolPage({
   searchParams,
 }: SandboxEnrolPageProps) {
   const { providerSlug, courseSlug } = await params;
-  const { payment } = await searchParams;
+  const { payment, dda } = await searchParams;
 
   if (isAcademyProductionDemo() && providerSlug !== "academy-australia") {
     notFound();
@@ -94,7 +95,7 @@ export default async function SandboxEnrolPage({
     if (!isNzApiDemoRouteEnabled(provider.slug)) {
       notFound();
     }
-    return <NzApiEnrolPage />;
+    return <NzApiEnrolPage dda={dda} payment={payment} />;
   }
 
   if (isCatalogueProvider(provider)) {

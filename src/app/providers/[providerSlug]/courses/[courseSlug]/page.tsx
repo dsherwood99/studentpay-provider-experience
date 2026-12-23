@@ -49,7 +49,7 @@ export async function generateMetadata({
     return {
       title: `${NZ_API_DEMO_COURSE_NAME} | Academy Australia`,
       description:
-        "Academy Australia New Zealand Enrolment Integration demonstration for Makeup Artistry — Demo.",
+        "Academy Australia New Zealand Enrolment Integration demonstration for Makeup Artistry — NZ Demo.",
       robots: { index: false, follow: false },
     };
   }

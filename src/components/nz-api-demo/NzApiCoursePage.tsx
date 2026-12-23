@@ -102,8 +102,9 @@ export function NzApiCoursePage() {
               Review the New Zealand plan
             </Link>
             <p className="au-plan-summary__note">
-              Live submission stays closed until the owner approves a restricted
-              production test.
+              Production enrolment is restricted to the internal StudentPay test
+              path. Pay upfront or take the two-instalment plan after access is
+              granted.
             </p>
           </aside>
         </div>

@@ -9,6 +9,10 @@ export const ACADEMY_NZ_API_PROVIDER_SLUG = "academy-australia";
 
 export const NZ_API_DEMO_COURSE_SLUG = "makeup-artistry-api-demo";
 
+export const NZ_API_DEMO_HOSTED_COURSE_SLUG = "makeup-artistry-demo";
+
+export const NZ_API_DEMO_TENANT_SLUG = "academy-australia-nz";
+
 export const NZ_API_DEMO_COURSE_PATH =
   "/providers/academy-australia/courses/makeup-artistry-api-demo";
 
@@ -17,7 +21,27 @@ export const NZ_API_DEMO_ENROL_PATH = `${NZ_API_DEMO_COURSE_PATH}/enrol`;
 /** Production catalogue code for the API demo. Distinct from hosted makeup-artistry-demo. */
 export const NZ_API_DEMO_COURSE_CODE = "ACADEMYAU_NZ_MAKEUP_ARTISTRY_API_DEMO";
 
-export const NZ_API_DEMO_COURSE_NAME = "Makeup Artistry — Demo";
+export const NZ_API_DEMO_COURSE_NAME = "Makeup Artistry — NZ Demo";
+
+export function isAcademyNzApiDemoHostedCourse(
+  providerSlug: string,
+  courseSlug: string | undefined,
+): boolean {
+  return (
+    providerSlug === NZ_API_DEMO_TENANT_SLUG &&
+    courseSlug === NZ_API_DEMO_COURSE_SLUG
+  );
+}
+
+export function hostedCheckoutReturnPath(
+  providerSlug: string,
+  courseSlug: string,
+): string {
+  if (isAcademyNzApiDemoHostedCourse(providerSlug, courseSlug)) {
+    return NZ_API_DEMO_ENROL_PATH;
+  }
+  return `/enrol/${providerSlug}/${courseSlug}`;
+}
 
 export const NZ_API_DEMO_PRICE_CENTS = 500;
 export const NZ_API_DEMO_INSTALMENT_CENTS = 250;

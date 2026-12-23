@@ -140,8 +140,11 @@ export function AcademyAustraliaHomePage() {
             </article>
             <article className="aa-markets__card">
               <p className="aa-script">New Zealand</p>
-              <h3>Makeup Artistry — Demo</h3>
-              <p>NZD $5 total, payable upfront or over two weekly instalments of $2.50.</p>
+              <h3>Makeup Artistry</h3>
+              <p>
+                NZD $5.00 total course price. Explore the integrated enrolment
+                experience with upfront payment or an interest-free payment plan.
+              </p>
               <Link href={ACADEMY_NZ_API_PLAN_PATH} className="button button--primary">
                 Review the New Zealand plan
               </Link>
