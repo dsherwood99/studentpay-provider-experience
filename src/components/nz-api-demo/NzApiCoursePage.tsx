@@ -41,12 +41,12 @@ export function NzApiCoursePage() {
           <div className="simple-course-column">
             <article className="simple-course-card">
               <span className="simple-course-card__label">Payment options</span>
-              <h2>Pay upfront or over two weekly instalments</h2>
+              <h2>Interest-free plan of two weekly instalments</h2>
               <p>
-                Pay {formatNzdCents(NZ_API_DEMO_PRICE_CENTS)} upfront, or choose
-                the interest-free plan: no upfront payment, then{" "}
+                Choose the interest-free plan: no upfront payment, then{" "}
                 {NZ_API_DEMO_INSTALMENT_COUNT} weekly payments of{" "}
-                {formatNzdCents(NZ_API_DEMO_INSTALMENT_CENTS)}.
+                {formatNzdCents(NZ_API_DEMO_INSTALMENT_CENTS)}. Pay upfront at
+                enrolment is coming soon.
               </p>
               <div className="simple-course-visual simple-course-visual--beauty">
                 <Image
@@ -59,9 +59,9 @@ export function NzApiCoursePage() {
                 <div className="simple-course-visual__copy">
                   <strong>{formatNzdCents(NZ_API_DEMO_PRICE_CENTS)}</strong>
                   <span>
-                    {formatNzdCents(NZ_API_DEMO_PRICE_CENTS)} upfront, or{" "}
                     {NZ_API_DEMO_INSTALMENT_COUNT} weekly payments of{" "}
-                    {formatNzdCents(NZ_API_DEMO_INSTALMENT_CENTS)}
+                    {formatNzdCents(NZ_API_DEMO_INSTALMENT_CENTS)}. Pay upfront
+                    at enrolment is coming soon
                   </span>
                 </div>
               </div>
@@ -73,9 +73,9 @@ export function NzApiCoursePage() {
               <p className="aa-script">New Zealand plan</p>
               <h2>{formatNzdCents(NZ_API_DEMO_PRICE_CENTS)}</h2>
               <p>
-                {formatNzdCents(NZ_API_DEMO_PRICE_CENTS)} upfront, or{" "}
                 {NZ_API_DEMO_INSTALMENT_COUNT} ×{" "}
-                {formatNzdCents(NZ_API_DEMO_INSTALMENT_CENTS)}
+                {formatNzdCents(NZ_API_DEMO_INSTALMENT_CENTS)}. Pay upfront at
+                enrolment is coming soon
               </p>
             </div>
             <div className="au-plan-facts">
@@ -102,8 +102,8 @@ export function NzApiCoursePage() {
               Review the New Zealand plan
             </Link>
             <p className="au-plan-summary__note">
-              Pay NZD $5.00 upfront, or take the interest-free plan of two
-              weekly payments of NZD $2.50. There are no student fees.
+              Take the interest-free plan of two weekly payments of NZD $2.50.
+              There are no student fees. Pay upfront at enrolment is coming soon.
             </p>
           </aside>
         </div>

@@ -37,7 +37,8 @@ export async function NzApiEnrolPage({ dda, payment }: NzApiEnrolPageProps) {
           <h1>Enrol in {NZ_API_DEMO_COURSE_NAME}</h1>
           <p>
             Academy Australia Enrolment Integration for the NZD $5.00 production
-            demonstration. Pay upfront or choose the interest-free payment plan.
+            demonstration. Choose the interest-free payment plan. Pay upfront at
+            enrolment is coming soon.
           </p>
         </div>
       </section>

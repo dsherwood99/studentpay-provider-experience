@@ -143,7 +143,8 @@ export function AcademyAustraliaHomePage() {
               <h3>Makeup Artistry</h3>
               <p>
                 NZD $5.00 total course price. Explore the integrated enrolment
-                experience with upfront payment or an interest-free payment plan.
+                experience with an interest-free payment plan. Pay upfront at
+                enrolment is coming soon.
               </p>
               <Link href={ACADEMY_NZ_API_PLAN_PATH} className="button button--primary">
                 Review the New Zealand plan
