@@ -102,9 +102,8 @@ export function NzApiCoursePage() {
               Review the New Zealand plan
             </Link>
             <p className="au-plan-summary__note">
-              Production enrolment is restricted to the internal StudentPay test
-              path. Pay upfront or take the two-instalment plan after access is
-              granted.
+              Pay NZD $5.00 upfront, or take the interest-free plan of two
+              weekly payments of NZD $2.50. There are no student fees.
             </p>
           </aside>
         </div>

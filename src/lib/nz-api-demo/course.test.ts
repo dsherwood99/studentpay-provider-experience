@@ -13,8 +13,7 @@ import {
 } from "./course.ts";
 import {
   academyNzCheckoutCourseAllowed,
-  nzApiDemoAccessTokenConfigured,
-  nzApiDemoAccessTokenMatches,
+  academyNzApiDemoAdmissionError,
   nzApiDemoProductionReady,
 } from "./access.ts";
 import { resolveHostedPayInFullEligibility } from "../nz-enrolment/pay-in-full.ts";
@@ -26,7 +25,6 @@ const managed = [
   "NZ_STUDENTPAY_API_BASE_URL",
   "NZ_ENROLMENT_SESSION_SECRET",
   "PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO",
-  "ACADEMY_NZ_API_DEMO_ACCESS_TOKEN",
   "ACADEMY_NZ_API_DEMO_SUBMISSIONS_ENABLED",
   "NZ_HOSTED_TENANT_SLUG",
   "VERCEL_URL",
@@ -59,7 +57,6 @@ function configureAcademyProduction() {
   process.env.NZ_STUDENTPAY_API_BASE_URL = "https://api.studentpay.co.nz";
   process.env.PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO = "academy-nz-demo-key";
   process.env.NZ_ENROLMENT_SESSION_SECRET = "academy-nz-session-secret";
-  process.env.ACADEMY_NZ_API_DEMO_ACCESS_TOKEN = "academy-nz-internal-access";
 }
 
 describe("NZ API demo course", () => {
@@ -98,19 +95,30 @@ describe("NZ API demo course", () => {
     );
   });
 
-  it("opens only the restricted production path", () => {
+  it("opens the public production path without an access code", () => {
     process.env.STUDENTPAY_ENV = "sandbox";
     process.env.ACADEMY_NZ_API_DEMO_SUBMISSIONS_ENABLED = "true";
     assert.equal(nzApiDemoProductionReady(), false);
 
     configureAcademyProduction();
     assert.equal(nzApiDemoProductionReady(), true);
-    assert.equal(nzApiDemoAccessTokenConfigured(), true);
-    assert.equal(nzApiDemoAccessTokenMatches("academy-nz-internal-access"), true);
-    assert.equal(nzApiDemoAccessTokenMatches("wrong-access-code-value"), false);
+    assert.equal(
+      academyNzApiDemoAdmissionError(
+        "academy-australia-nz",
+        "makeup-artistry-api-demo",
+      ),
+      null,
+    );
 
     process.env.NZ_STUDENTPAY_API_BASE_URL = "https://sandbox-api.studentpay.co.nz";
     assert.equal(nzApiDemoProductionReady(), false);
+    assert.equal(
+      academyNzApiDemoAdmissionError(
+        "academy-australia-nz",
+        "makeup-artistry-api-demo",
+      )?.status,
+      404,
+    );
   });
 
   it("keeps hosted Academy NZ checkout on makeup-artistry-demo", () => {

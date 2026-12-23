@@ -1,7 +1,7 @@
 # Academy Australia NZ Enrolment Integration (API) demo
 
 **Date:** 23 December 2026  
-**Status:** Production demo prepared. Not deployed. No live plan created.
+**Status:** Public production demo prepared. Access code removed. Not deployed. No live plan created.
 
 This tracker covers the Academy Australia New Zealand API example on the
 Academy demonstration site. It is the production counterpart to the hosted
@@ -16,7 +16,7 @@ after the owner completes a live enrolment.
 | Homepage card: Makeup Artistry, NZD $5.00, upfront or interest-free plan | Prepared |
 | Reuse of NZ Enrolment Checkout: create, agreement, Stripe, GoCardless, confirmation | Prepared |
 | Production NZ API `https://api.studentpay.co.nz` and provider `ACADEMYAU_NZ_DEMO` | Required |
-| Restricted internal access for the NZD $5 path | Prepared |
+| Public enrolment, consistent with the Australian and hosted NZ demonstrations | Prepared |
 | Australian API example unchanged | Required |
 | Hosted AU and NZ checkout examples unchanged | Required |
 | Bela and OLI pages unchanged | Required |
@@ -26,7 +26,7 @@ after the owner completes a live enrolment.
 
 Owner-run only. Do not create a live plan from this change.
 
-1. Open the restricted Academy API enrol page with the internal access code.
+1. Open the Academy homepage and the Makeup Artistry NZ API course page.
 2. Enrol on Makeup Artistry — NZ Demo.
 3. Choose the interest-free plan: NZD $0 upfront, then two weekly payments of NZD $2.50.
 4. Complete the Student Agreement and GoCardless Direct Debit authority.
@@ -53,9 +53,9 @@ until the owner completes the production enrolment.
 2. Confirm `ACADEMYAU_NZ_DEMO` is the internal production provider and whether
    settlement, fees, and notifications are acceptable for a $5 test.
 3. Set Academy production env: production NZ API URL, Academy NZ API key,
-   session secret, and `ACADEMY_NZ_API_DEMO_ACCESS_TOKEN`.
+   and session secret.
 4. Keep hosted checkout course `makeup-artistry-demo` plan-only.
-5. Do not deploy production or create a live plan until the owner approves.
+5. Do not create a live plan until the owner enrols.
 
 ## Relationship to E13
 

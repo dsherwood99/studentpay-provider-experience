@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { NzApiAccessForm } from "@/components/nz-api-demo/NzApiAccessForm";
 import { NzEnrolmentCheckout } from "@/components/nz-enrolment/EnrolmentCheckout";
 import { toPublicCourse } from "@/lib/nz-enrolment/courses";
 import { resolveAuthoritativeHostedCourseBySlug } from "@/lib/nz-enrolment/api-catalogue-overlay";
@@ -8,7 +7,6 @@ import { resolveHostedPayInFullEligibility } from "@/lib/nz-enrolment/pay-in-ful
 import { tenantCssVars } from "@/lib/nz-enrolment/presentation";
 import { getNzTenantBySlug, toPublicTenant } from "@/lib/nz-enrolment/tenants";
 import { nzApiDemoProductionReady } from "@/lib/nz-api-demo/access";
-import { nzApiDemoAccessGranted } from "@/lib/nz-api-demo/access-session";
 import {
   NZ_API_DEMO_COURSE_NAME,
   NZ_API_DEMO_COURSE_PATH,
@@ -23,7 +21,6 @@ type NzApiEnrolPageProps = {
 
 export async function NzApiEnrolPage({ dda, payment }: NzApiEnrolPageProps) {
   const productionReady = nzApiDemoProductionReady();
-  const accessGranted = productionReady ? await nzApiDemoAccessGranted() : false;
 
   return (
     <div className="simple-course-page au-plan-enrol">
@@ -54,12 +51,9 @@ export async function NzApiEnrolPage({ dda, payment }: NzApiEnrolPageProps) {
               <p>
                 This demonstration uses the New Zealand production enrolment
                 service. It stays closed until the Academy host has the
-                production NZ API, Academy NZ provider key, session secret, and
-                internal access code.
+                production NZ API, Academy NZ provider key, and session secret.
               </p>
             </article>
-          ) : !accessGranted ? (
-            <NzApiAccessForm />
           ) : (
             <NzApiProductionCheckout dda={dda} payment={payment} />
           )}
