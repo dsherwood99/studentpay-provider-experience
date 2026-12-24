@@ -28,6 +28,7 @@ import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { getCatalogueCourse } from "@/lib/provider-experience/catalogue-server";
 import { getProviderExperienceConfig } from "@/lib/provider-experience/checkout";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
+import { NZ_API_DEMO_ENROL_PATH } from "@/lib/nz-api-demo/course";
 import type { EnrolmentPaymentOption } from "@/types/enrolment";
 
 type EnrolmentPageProps = {
@@ -93,7 +94,28 @@ export default async function EnrolmentPage({
 }: EnrolmentPageProps) {
   const { providerSlug, courseSlug } = await params;
   const { payment, dda } = await searchParams;
+
+  if (isAcademyHostedNzCheckout(providerSlug)) {
+    if (courseSlug === "makeup-artistry-api-demo") {
+      const query = new URLSearchParams();
+      if (payment) query.set("payment", payment);
+      if (dda) query.set("dda", dda);
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
+      redirect(`${NZ_API_DEMO_ENROL_PATH}${suffix}`);
+    }
+    if (courseSlug !== "makeup-artistry-demo") {
+      notFound();
+    }
+    redirect(ACADEMY_NZ_HOSTED_CHECKOUT_URL);
+  }
+
   if (isNzCheckoutRouteEnabled(providerSlug)) {
+    if (
+      providerSlug === "academy-australia-nz" &&
+      courseSlug !== "makeup-artistry-demo"
+    ) {
+      notFound();
+    }
     const nzTenant = getNzTenantBySlug(providerSlug);
     if (!nzTenant) {
       notFound();
@@ -168,13 +190,6 @@ export default async function EnrolmentPage({
         {checkout}
       </>
     );
-  }
-
-  if (isAcademyHostedNzCheckout(providerSlug)) {
-    if (courseSlug !== "makeup-artistry-demo") {
-      notFound();
-    }
-    redirect(ACADEMY_NZ_HOSTED_CHECKOUT_URL);
   }
 
   const config = getProviderExperienceConfig();

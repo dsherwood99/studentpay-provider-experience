@@ -19,13 +19,14 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps) {
   const { providerSlug } = await params;
+  if (isAcademyHostedNzCheckout(providerSlug)) {
+    return {
+      title: "New Zealand | Academy Australia",
+      robots: { index: false, follow: false },
+    };
+  }
   if (!isNzCheckoutRouteEnabled(providerSlug)) {
-    return isAcademyHostedNzCheckout(providerSlug)
-      ? {
-          title: "New Zealand | Academy Australia",
-          robots: { index: false, follow: false },
-        }
-      : {};
+    return {};
   }
   const tenant = getNzTenantBySlug(providerSlug);
   if (!tenant) {
@@ -39,10 +40,10 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function NzProviderEnrolPage({ params }: PageProps) {
   const { providerSlug } = await params;
+  if (isAcademyHostedNzCheckout(providerSlug)) {
+    return <AcademyNzPlanPending />;
+  }
   if (!isNzCheckoutRouteEnabled(providerSlug)) {
-    if (isAcademyHostedNzCheckout(providerSlug)) {
-      return <AcademyNzPlanPending />;
-    }
     notFound();
   }
 
