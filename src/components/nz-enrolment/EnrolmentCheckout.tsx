@@ -1033,6 +1033,10 @@ export function NzEnrolmentCheckout({
           student: isPayInFull
             ? "Complete your details before paying in full."
             : "Complete your details before setting up Direct Debit.",
+          dda: isPayInFull
+            ? current.dda
+            : nextErrors.mobile ||
+              "Complete your details before setting up Direct Debit.",
         }));
         studentSectionRef.current?.focus();
         studentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1191,6 +1195,9 @@ export function NzEnrolmentCheckout({
         setSectionErrors((current) => ({
           ...current,
           student: "Complete your details before setting up Direct Debit.",
+          dda:
+            nextErrors.mobile ||
+            "Complete your details before setting up Direct Debit.",
         }));
         studentSectionRef.current?.focus();
         return;
@@ -1765,7 +1772,8 @@ export function NzEnrolmentCheckout({
         declarations={declarations}
         onDeclarations={setDeclarations}
         bankPhase={belaBankPhase}
-        bankError={sectionErrors.dda || error || null}
+        requireMobile={mobileRequired}
+        bankError={sectionErrors.dda || sectionErrors.student || error || null}
         onStartBank={() => {
           setSectionErrors((current) => ({ ...current, dda: undefined }));
           setError("");

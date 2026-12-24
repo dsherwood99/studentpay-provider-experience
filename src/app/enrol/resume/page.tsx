@@ -1,10 +1,14 @@
 import { redirect } from "next/navigation";
-import { isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
+import {
+  academyNzDemoConfigured,
+  isNzEnrolmentProductAvailable,
+} from "@/lib/nz-enrolment/environment";
 import { readNzSession } from "@/lib/nz-enrolment/request-context";
 import { getNzTenantBySlug } from "@/lib/nz-enrolment/tenants";
+import { hostedCheckoutReturnPath } from "@/lib/nz-api-demo/course";
 
 export default async function EnrolmentResumePage() {
-  if (!isNzEnrolmentProductAvailable()) {
+  if (!isNzEnrolmentProductAvailable() && !academyNzDemoConfigured()) {
     redirect("/");
   }
 
@@ -14,7 +18,7 @@ export default async function EnrolmentResumePage() {
   if (providerSlug && courseSlug) {
     const tenant = getNzTenantBySlug(providerSlug);
     if (tenant) {
-      redirect(`/enrol/${tenant.slug}/${courseSlug}?dda=return`);
+      redirect(`${hostedCheckoutReturnPath(tenant.slug, courseSlug)}?dda=return`);
     }
   }
 

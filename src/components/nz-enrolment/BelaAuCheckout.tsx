@@ -59,6 +59,7 @@ type Props = {
   enrolBusy: boolean;
   enrolError: string | null;
   detailsNotice?: string | null;
+  requireMobile?: boolean;
   onEnrol: () => void;
 };
 
@@ -88,6 +89,7 @@ export function BelaAuCheckout({
   enrolBusy,
   enrolError,
   detailsNotice = null,
+  requireMobile = false,
   onEnrol,
 }: Props) {
   const [consentMessage, setConsentMessage] = useState("");
@@ -126,14 +128,22 @@ export function BelaAuCheckout({
     }
   }
 
+  const detailErrors = validateStudentDetails(
+    { ...student, country: "New Zealand" },
+    { requireMobile },
+  );
   const detailsReady =
+    Object.keys(detailErrors).length === 0 && Boolean(firstPaymentDate);
+  const otherDetailsReady =
     Object.keys(
       validateStudentDetails(
         { ...student, country: "New Zealand" },
         { requireMobile: false },
       ),
-    ).length === 0 &&
-    Boolean(firstPaymentDate);
+    ).length === 0 && Boolean(firstPaymentDate);
+  const mobileError =
+    fieldErrors.mobile ||
+    (requireMobile && otherDetailsReady ? detailErrors.mobile : undefined);
   const phase = bankPhase;
 
   return (
@@ -203,7 +213,7 @@ export function BelaAuCheckout({
                 onChange={(event) => onStudentChange("email", event.target.value)}
               />
             </Field>
-            <Field label="Mobile number">
+            <Field label="Mobile number" error={mobileError}>
               <input
                 type="tel"
                 name="tel"
@@ -310,8 +320,15 @@ export function BelaAuCheckout({
                         ? "Awaiting bank authorisation."
                         : detailsReady
                           ? "Ready to authorise."
-                          : "Enter your details and choose a first payment date before authorising."}
+                          : mobileError
+                            ? mobileError
+                            : "Enter your details and choose a first payment date before authorising."}
                 </p>
+                {phase !== "failed" && bankError ? (
+                  <p className={styles.copy} role="alert">
+                    {bankError}
+                  </p>
+                ) : null}
                 <button
                   type="button"
                   className={styles.button}
@@ -319,7 +336,7 @@ export function BelaAuCheckout({
                   onClick={() => {
                     const errors = validateStudentDetails(
                       { ...student, country: "New Zealand" },
-                      { requireMobile: false },
+                      { requireMobile },
                     );
                     onFieldErrors(errors);
                     if (Object.keys(errors).length > 0 || !firstPaymentDate) {
