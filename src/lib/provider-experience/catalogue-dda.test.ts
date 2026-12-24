@@ -5,6 +5,7 @@ import {
   catalogueDdaBindingAllowsProvider,
   catalogueDdaStepAvailable,
   isCatalogueDdaReady,
+  publicCatalogueDda,
   sanitiseCatalogueDdaError,
   validateCatalogueDdaAccess
 } from "./catalogue-dda.ts";
@@ -98,6 +99,22 @@ describe("catalogue DDA ready state", () => {
 
   it("unblocks the explicit confirm step after DDA is ready", () => {
     assert.equal(catalogueConfirmBlockedInThisPhase(), false);
+  });
+
+  it("does not return payer, mandate or setup details to the browser", () => {
+    const published = publicCatalogueDda({
+      dda_id: "a2AREADY",
+      processor: "Pinch",
+      processor_payer_id: "pchr_payer",
+      processor_mandate_id: "pchr_src",
+      consent_accepted: true,
+      ready: true,
+      setup_url: "https://payments.example/setup",
+    });
+    assert.equal(published?.ready, true);
+    assert.equal(published?.processor_payer_id, null);
+    assert.equal(published?.processor_mandate_id, null);
+    assert.equal(published?.setup_url, null);
   });
 
   it("treats an already-ready DDA as reusable", () => {

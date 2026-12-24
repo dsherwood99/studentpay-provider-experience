@@ -5,7 +5,7 @@ import {
   isSandboxOverlayForceUnavailable,
 } from "./catalogue-authority.ts";
 import { getNzCourse, getNzCoursesForProvider } from "./courses.ts";
-import { resolveNzApiBaseUrl } from "./environment.ts";
+import { ACADEMY_NZ_DEMO_TENANT, resolveNzApiBaseUrl } from "./environment.ts";
 import {
   parseHostedProviderStudentAgreement,
   type ApiProviderStudentAgreement,
@@ -15,6 +15,7 @@ import {
   belaReviewBlackFridayCourses,
 } from "./review-catalogue.ts";
 import { getTenantApiKey } from "./secrets.ts";
+import { NZ_API_DEMO_COURSE_SLUG } from "../nz-api-demo/course.ts";
 
 export type NzApiPublicCourse = {
   provider_code?: string;
@@ -506,6 +507,10 @@ export async function listAuthoritativeHostedCourses(
     const courses = applyLocalPresentationOrder(
       mapped.tenant,
       withClosedCatalogueListings(mapped.tenant, mapped.courses),
+    ).filter(
+      (course) =>
+        mapped.tenant.slug !== ACADEMY_NZ_DEMO_TENANT ||
+        course.slug !== NZ_API_DEMO_COURSE_SLUG,
     );
     if (courses.length === 0) {
       logUnavailable("malformed");

@@ -1,6 +1,9 @@
 import oliWebsiteSlugs from "./catalogues/oli-website-slugs.json" with { type: "json" };
 import {
+  ACADEMY_NZ_DEMO_PROVIDER_CODE,
+  ACADEMY_NZ_DEMO_TENANT,
   configuredNzHostedTenantSlug,
+  isAcademyNzDemoDeployment,
   isInternalE13CanaryHostedEnabled,
 } from "./environment.ts";
 import { defaultPresentation } from "./presentation.ts";
@@ -283,6 +286,56 @@ export const NZ_TENANTS: readonly NzTenant[] = [
     sandboxOnly: true,
   },
   {
+    slug: ACADEMY_NZ_DEMO_TENANT,
+    providerCode: ACADEMY_NZ_DEMO_PROVIDER_CODE,
+    displayName: "Academy Australia",
+    legalName: "Academy Australia (NZ production demo)",
+    supportEmail: "partners@studentpay.co.nz",
+    supportPhone: "1300 000 000",
+    privacyUrl: "https://studentpay.co.nz/privacy",
+    termsUrl: "",
+    websiteUrl: "https://www.academyaustralia.com",
+    branding: {
+      logoPath: "/providers/academy-australia/academy-australia-logo.png",
+      primaryColour: "var(--colour-coral-500)",
+      secondaryColour: "var(--colour-orange-500)",
+      accentColour: "#b82e40",
+      backgroundColour: "var(--colour-white)",
+      surfaceColour: "var(--colour-white)",
+      headingColour: "var(--colour-charcoal-900)",
+      mutedTextColour: "var(--colour-grey-500)",
+      textColour: "var(--colour-charcoal-700)",
+      fontFamily: 'var(--font-academy-sans), "Segoe UI", sans-serif',
+      ctaColour: "#b82e40",
+      ctaTextColour: "#ffffff",
+      buttonRadius: "medium",
+      headerStyle: "provider-native",
+      footerStyle: "provider-native",
+    },
+    presentation: defaultPresentation({
+      allowedHosts: ["academyaustralia.com", "www.academyaustralia.com"],
+      returnToProviderUrl: "https://www.academyaustralia.com",
+      returnToProviderLabel: "Return to Academy Australia",
+      knownCourseWebsiteSlugs: ["makeup-artistry-demo"],
+      headerLayout: "logo",
+      headerLinks: [{ label: "Home", href: "https://www.academyaustralia.com" }],
+    }),
+    checkout: {
+      paymentOptions: {
+        interest_free_payment_plan: { enabled: true },
+        pay_in_full: { enabled: false, comingSoon: true },
+      },
+      availableFrequencies: ["Weekly"],
+      defaultFrequency: "Weekly",
+      maxFirstPaymentDelayDays: 30,
+      firstPaymentWeekdaysOnly: true,
+      summaryPresentation: "course_card",
+    },
+    apiKeyEnv: "PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO",
+    active: true,
+    sandboxOnly: true,
+  },
+  {
     slug: "studentpay-internal-e13",
     providerCode: "STUDENTPAY_INTERNAL_E13_CANARY",
     displayName: "StudentPay Internal E13 Canary",
@@ -331,6 +384,9 @@ export const NZ_TENANTS: readonly NzTenant[] = [
 function tenantVisible(tenant: NzTenant): boolean {
   if (!tenant.active) {
     return false;
+  }
+  if (tenant.slug === ACADEMY_NZ_DEMO_TENANT) {
+    return isAcademyNzDemoDeployment();
   }
   const boundSlug = configuredNzHostedTenantSlug();
   if (boundSlug) {

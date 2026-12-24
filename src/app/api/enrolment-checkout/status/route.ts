@@ -19,6 +19,7 @@ import {
   writeNzSession,
 } from "@/lib/nz-enrolment/request-context";
 import { publicSessionView } from "@/lib/nz-enrolment/session";
+import { assertAcademyNzApiDemoAdmission } from "@/lib/nz-api-demo/access-session";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,14 @@ export async function GET() {
   const session = await readNzSession();
   if (!session?.checkoutId || !session.providerSlug || !session.courseSlug) {
     return jsonError(404, "SESSION_EXPIRED");
+  }
+
+  const admission = await assertAcademyNzApiDemoAdmission(
+    session.providerSlug,
+    session.courseSlug,
+  );
+  if (admission) {
+    return admission;
   }
 
   const resolved = await resolveAuthoritativeCourseContext(session.providerSlug, session.courseSlug);

@@ -5,6 +5,7 @@ import {
   resolveNzApiBaseUrl,
 } from "./environment.ts";
 import { dollarsToCents } from "./plan-math.ts";
+import { isAcademyNzApiDemoHostedCourse } from "../nz-api-demo/course.ts";
 import type {
   NzCourse,
   NzEnrolmentPaymentOption,
@@ -83,15 +84,23 @@ export function providerAllowsPayInFull(tenant: NzTenant): boolean {
 
 export function resolveHostedPayInFullEligibility(input: {
   tenant: NzTenant;
-  course: Pick<NzCourse, "enrolmentPaymentOptions" | "catalogueOnly" | "legalGateClosed">;
+  course: Pick<
+    NzCourse,
+    "slug" | "enrolmentPaymentOptions" | "catalogueOnly" | "legalGateClosed"
+  >;
 }): NzHostedEligibility & {
   providerEnabled: boolean;
   courseAllows: boolean;
 } {
   const environmentAllowed = isHostedPayInFullEnvironmentAllowed();
+  const academyApiDemo = isAcademyNzApiDemoHostedCourse(
+    input.tenant.slug,
+    input.course.slug,
+  );
   const providerEnabled =
     providerAllowsPayInFull(input.tenant) ||
-    isSandboxPayInFullHostedPreviewEnabled();
+    isSandboxPayInFullHostedPreviewEnabled() ||
+    academyApiDemo;
   const courseAllows = courseAllowsPayInFull(input.course);
   const paymentPlanAvailable =
     courseEnrolmentPaymentOptions(input.course).includes("payment_plan") &&

@@ -10,6 +10,7 @@ import {
   TermsModal,
   type TermsModalType,
 } from "@/components/enrolment/TermsModal";
+import { ACADEMYAU_AGREEMENT_VERSION } from "@/lib/au-enrolment/agreement";
 import {
   formatApiError,
   toEmbeddedSetupUrl,
@@ -80,6 +81,8 @@ export function SimpleEnrolmentCheckout({
   legalApiBaseUrl = "https://sandbox-api.studentpay.com.au",
 }: SimpleEnrolmentCheckoutProps) {
   const apiProviderCode = studentPayProviderCode || provider.code;
+  const academyAgreement =
+    apiProviderCode === "ACADEMYAU" || apiProviderCode === "ACADEMY_AUSTRALIA";
   const termsProviderName = course.deliveryProvider || provider.name;
 
   const [formData, setFormData] = useState<EnrolmentFormData>(() =>
@@ -346,7 +349,22 @@ export function SimpleEnrolmentCheckout({
             payment_plan_accepted: formData.paymentTermsAccepted,
             information_confirmed: formData.informationConfirmed,
             privacy_consent_accepted: formData.privacyAccepted,
+            ...(academyAgreement
+              ? {
+                  provider_student_agreement_accepted:
+                    formData.paymentTermsAccepted,
+                }
+              : {}),
           },
+          ...(academyAgreement
+            ? {
+                agreements: {
+                  provider_student: {
+                    version: ACADEMYAU_AGREEMENT_VERSION,
+                  },
+                },
+              }
+            : {}),
           confirmed_at: new Date().toISOString(),
         }),
       },
@@ -867,10 +885,14 @@ export function SimpleEnrolmentCheckout({
                         className="termsLink"
                         onClick={(event) => {
                           event.preventDefault();
-                          setTermsModal("provider");
+                          setTermsModal(
+                            academyAgreement ? "academy-student" : "provider",
+                          );
                         }}
                       >
-                        {`${termsProviderName} Terms & Conditions`}
+                        {academyAgreement
+                          ? "Academy Australia Student Agreement"
+                          : `${termsProviderName} Terms & Conditions`}
                       </button>
                       , the{" "}
                       <button

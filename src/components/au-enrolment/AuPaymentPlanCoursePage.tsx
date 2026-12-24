@@ -42,7 +42,8 @@ export function AuPaymentPlanCoursePage({
           <h1>{course.title}</h1>
           <p>
             {provider.name} publishes this course as {course.code}. The weekly
-            plan is the approved AUD $3,500 schedule. Enrolment stays held.
+            plan is the approved AUD $3,500 schedule. This page demonstrates
+            the plan and does not create an enrolment.
           </p>
           <div className="simple-course-hero__badges">
             <span>{course.checkoutPrefix}</span>
@@ -104,7 +105,7 @@ export function AuPaymentPlanCoursePage({
 
           <aside className="simple-checkout au-plan-summary">
             <div className="simple-checkout__head">
-              <p className="aa-script">Held enrolment</p>
+              <p className="aa-script">Australian plan</p>
               <h2>{formatAudCents(course.schedule.coursePriceCents)}</h2>
               <p>{formatAuInstalmentSummary(course)}</p>
             </div>
@@ -112,13 +113,12 @@ export function AuPaymentPlanCoursePage({
             <AuPaymentPlanFacts course={course} />
 
             <Link href={enrolHref} className="button button--primary">
-              Enrol Now
+              Review the plan
             </Link>
 
             <p className="au-plan-summary__note">
-              Enrol Now opens the held checkout. It does not create an
-              enrolment, send an agreement, authorise a bank account, or start
-              a payment plan.
+              This demonstration does not create an enrolment, send an
+              agreement, authorise a bank account, or start a payment plan.
             </p>
           </aside>
         </div>

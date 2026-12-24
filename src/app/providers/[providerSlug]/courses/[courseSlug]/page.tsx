@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SampleCourseNotice } from "@/components/academy/SampleCourseNotice";
 import { AuPaymentPlanCoursePage } from "@/components/au-enrolment/AuPaymentPlanCoursePage";
+import { NzApiCoursePage } from "@/components/nz-api-demo/NzApiCoursePage";
 import { CatalogueCoursePage } from "@/components/courses/CatalogueCoursePage";
 import { CatalogueUnavailable } from "@/components/courses/CatalogueUnavailable";
 import { FullStackCoursePage } from "@/components/courses/FullStackCoursePage";
@@ -22,6 +24,11 @@ import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { getCatalogueCourse } from "@/lib/provider-experience/catalogue-server";
 import { getProviderExperienceConfig } from "@/lib/provider-experience/checkout";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
+import {
+  isNzApiDemoCourse,
+  isNzApiDemoRouteEnabled,
+  NZ_API_DEMO_COURSE_NAME,
+} from "@/lib/nz-api-demo/course";
 import type { EnrolmentPaymentOption } from "@/types/enrolment";
 
 type CourseDetailPageProps = {
@@ -38,6 +45,15 @@ export async function generateMetadata({
   params,
 }: CourseDetailPageProps): Promise<Metadata> {
   const { providerSlug, courseSlug } = await params;
+  if (isNzApiDemoCourse(providerSlug, courseSlug)) {
+    return {
+      title: `${NZ_API_DEMO_COURSE_NAME} | Academy Australia`,
+      description:
+        "Academy Australia New Zealand Enrolment Integration demonstration for Makeup Artistry — NZ Demo.",
+      robots: { index: false, follow: false },
+    };
+  }
+
   const course = getAuPaymentPlanCourseForProvider(providerSlug, courseSlug);
 
   if (!course) {
@@ -46,7 +62,7 @@ export async function generateMetadata({
 
   return {
     title: `${course.title} | Academy Australia`,
-    description: `Academy Australia weekly plan for ${course.title}. Enrolment submission is held.`,
+    description: `Academy Australia weekly plan for ${course.title}. This page demonstrates the plan and does not create an enrolment.`,
     robots: { index: false, follow: false },
   };
 }
@@ -84,6 +100,13 @@ export default async function CourseDetailPage({
         course={auPaymentPlanCourse}
       />
     );
+  }
+
+  if (isNzApiDemoCourse(provider.slug, courseSlug)) {
+    if (!isNzApiDemoRouteEnabled(provider.slug)) {
+      notFound();
+    }
+    return <NzApiCoursePage />;
   }
 
   if (isCatalogueProvider(provider)) {
@@ -173,6 +196,10 @@ export default async function CourseDetailPage({
 
           <div className="course-detail-hero__grid">
             <div className="course-detail-hero__content">
+              {provider.slug === "academy-australia" ? (
+                <SampleCourseNotice />
+              ) : null}
+
               <p className="course-detail-eyebrow">{course.category}</p>
 
               <h1>{course.title}</h1>

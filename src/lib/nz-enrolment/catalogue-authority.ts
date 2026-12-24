@@ -1,4 +1,4 @@
-import { getStudentpayEnv } from "./environment.ts";
+import { ACADEMY_NZ_DEMO_PROVIDER_CODE, getStudentpayEnv } from "./environment.ts";
 import type { NzCourse, NzTenant } from "./types.ts";
 
 /**
@@ -73,7 +73,10 @@ export function isSalesforceAuthorityProvider(
   if (!tenant?.providerCode) {
     return false;
   }
-  return catalogueAuthorityModeFor(tenant.providerCode) === "salesforce";
+  return (
+    tenant.providerCode === ACADEMY_NZ_DEMO_PROVIDER_CODE ||
+    catalogueAuthorityModeFor(tenant.providerCode) === "salesforce"
+  );
 }
 
 export function isSalesforceAuthorityCourse(

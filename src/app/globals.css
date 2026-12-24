@@ -261,13 +261,7 @@ main {
 /* Academy Australia homepage */
 .aa-hero {
   overflow: hidden;
-  background:
-    linear-gradient(
-      115deg,
-      #fffdfb 0%,
-      var(--colour-cream-50) 42%,
-      #ffe8d8 100%
-    );
+  background: var(--colour-white);
   animation: aa-hero-fade 700ms ease both;
 }
 
@@ -430,32 +424,44 @@ main {
 }
 
 .aa-course-areas,
-.aa-final-cta {
+.aa-markets {
   padding: 72px 0;
-  background: var(--colour-cream-50);
+  background: var(--colour-white);
 }
 
-.aa-course-areas--nz {
-  padding-top: 24px;
-  border-top: 1px solid rgba(36, 40, 46, 0.06);
+.aa-markets {
+  border-top: 1px solid rgba(36, 40, 46, 0.08);
 }
 
-.aa-course-areas--nz .aa-course-area {
-  cursor: default;
+.aa-markets__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 
-.aa-course-areas--nz a.aa-course-area {
-  cursor: pointer;
+.aa-markets__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid rgba(36, 40, 46, 0.14);
+  border-radius: var(--radius-large);
 }
 
-.aa-course-areas--nz .aa-course-area:hover {
-  transform: none;
-  box-shadow: none;
+.aa-markets__card h3,
+.aa-markets__card p {
+  margin: 0;
 }
 
-.aa-course-areas--nz a.aa-course-area:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-small);
+.aa-markets__card h3 {
+  color: var(--colour-charcoal-900);
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+  line-height: 1.2;
+}
+
+.aa-markets__card .button {
+  margin-top: auto;
 }
 
 .aa-section-heading {
@@ -631,35 +637,6 @@ main {
   color: var(--colour-grey-500);
   font-size: 0.92rem;
   line-height: 1.45;
-}
-
-.aa-final-cta__inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 28px;
-  align-items: end;
-  padding: 36px;
-  border-radius: var(--radius-large);
-  background: var(--colour-white);
-  box-shadow: var(--shadow-small);
-}
-
-.aa-final-cta h2 {
-  margin: 8px 0 10px;
-  color: var(--colour-charcoal-900);
-  font-size: clamp(1.7rem, 3vw, 2.2rem);
-  line-height: 1.15;
-}
-
-.aa-final-cta p:not(.aa-script) {
-  margin: 0;
-  max-width: 36rem;
-  color: var(--colour-grey-500);
-}
-
-.aa-final-cta .button-row {
-  margin-top: 0;
 }
 
 .experience-preview {
@@ -4909,12 +4886,13 @@ select {
     border-top: 2px solid rgba(239, 88, 101, 0.28);
   }
 
-  .aa-final-cta__inner {
-    align-items: start;
-  }
 }
 
 @media (max-width: 640px) {
+  .aa-markets__grid {
+    grid-template-columns: 1fr;
+  }
+
   .platform-header__phone {
     font-size: 0.8rem;
     padding: 0 12px;
