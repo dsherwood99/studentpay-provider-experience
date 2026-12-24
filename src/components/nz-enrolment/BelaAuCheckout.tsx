@@ -59,6 +59,7 @@ type Props = {
   enrolBusy: boolean;
   enrolError: string | null;
   detailsNotice?: string | null;
+  requireMobile?: boolean;
   onEnrol: () => void;
 };
 
@@ -88,6 +89,7 @@ export function BelaAuCheckout({
   enrolBusy,
   enrolError,
   detailsNotice = null,
+  requireMobile = false,
   onEnrol,
 }: Props) {
   const [consentMessage, setConsentMessage] = useState("");
@@ -130,7 +132,7 @@ export function BelaAuCheckout({
     Object.keys(
       validateStudentDetails(
         { ...student, country: "New Zealand" },
-        { requireMobile: false },
+        { requireMobile },
       ),
     ).length === 0 &&
     Boolean(firstPaymentDate);
@@ -203,7 +205,7 @@ export function BelaAuCheckout({
                 onChange={(event) => onStudentChange("email", event.target.value)}
               />
             </Field>
-            <Field label="Mobile number">
+            <Field label="Mobile number" error={fieldErrors.mobile}>
               <input
                 type="tel"
                 name="tel"
@@ -312,6 +314,11 @@ export function BelaAuCheckout({
                           ? "Ready to authorise."
                           : "Enter your details and choose a first payment date before authorising."}
                 </p>
+                {phase !== "failed" && bankError ? (
+                  <p className={styles.copy} role="alert">
+                    {bankError}
+                  </p>
+                ) : null}
                 <button
                   type="button"
                   className={styles.button}
@@ -319,7 +326,7 @@ export function BelaAuCheckout({
                   onClick={() => {
                     const errors = validateStudentDetails(
                       { ...student, country: "New Zealand" },
-                      { requireMobile: false },
+                      { requireMobile },
                     );
                     onFieldErrors(errors);
                     if (Object.keys(errors).length > 0 || !firstPaymentDate) {
