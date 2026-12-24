@@ -272,7 +272,8 @@ describe("Bela NZ Black Friday offers", { concurrency: false }, () => {
     assert.match(bela, /onEnrol/);
     assert.match(bela, /Ready to authorise/);
     assert.match(bela, /requireMobile = false/);
-    assert.match(bela, /error=\{fieldErrors\.mobile\}/);
+    assert.match(bela, /error=\{mobileError\}/);
+    assert.match(bela, /requireMobile && otherDetailsReady/);
     assert.match(checkout, /requireMobile=\{mobileRequired\}/);
     assert.match(bela, /Awaiting bank authorisation/);
     assert.match(bela, /Authorisation complete/);
