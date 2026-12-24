@@ -1,7 +1,7 @@
 # Academy Australia NZ Enrolment Integration (API) demo
 
-**Date:** 23 December 2026  
-**Status:** Production Salesforce course created. Academy Production NZ URL, environment, and session secret configured. Release blocked because the existing Academy NZ provider API key is stored as a Vercel Secret and cannot be read back for reuse. Not deployed. No live plan created.
+**Date:** 24 December 2026  
+**Status:** Production enrolment page is live. The bank-authorisation blocker is fixed. The owner should start a new enrolment. No owner mandate or payment has been created.
 
 This tracker covers the Academy Australia New Zealand API example on the
 Academy demonstration site. It is the production counterpart to the hosted
@@ -15,8 +15,8 @@ after the owner completes a live enrolment.
 | Academy-branded course page `Makeup Artistry — NZ Demo` | Prepared |
 | Homepage card: Makeup Artistry, NZD $5.00, interest-free plan; enrolment Pay in Full coming soon | Prepared |
 | Reuse of NZ Enrolment Checkout: create, agreement, Stripe, GoCardless, confirmation | Prepared |
-| Production NZ API `https://api.studentpay.co.nz` and provider `ACADEMYAU_NZ_DEMO` | API ready; Academy host key not yet copied |
-| Public enrolment, consistent with the Australian and hosted NZ demonstrations | Prepared in code; live URLs not deployed |
+| Production NZ API `https://api.studentpay.co.nz` and provider `ACADEMYAU_NZ_DEMO` | Live |
+| Public enrolment, consistent with the Australian and hosted NZ demonstrations | Live |
 | Australian API example unchanged | Required |
 | Hosted AU and NZ checkout examples unchanged | Required |
 | Bela and OLI pages unchanged | Required |
@@ -75,21 +75,28 @@ Billing, notifications, and settlement: the new course reuses PIC-00004. Failed-
 Project serving `https://www.academyaustralia.com/`:
 `studentpay-academy-australia-demo` on team `student-pay`.
 
-Live deployment id remains:
-`dpl_674HFVXQoQbBZAdNztTEX6HhDroZ`.
+Current production deployment:
+`dpl_GF8AVcrUG9SspEEs45UHQa8JWFD6`, commit `de00c21`.
 
-Production settings now present:
+Previous Academy production deployment, kept for rollback:
+`dpl_Dgzk3GJ17vvQ3hQ6dTLA62fgz6Ys`, commit `5d83e82`.
+
+Current NZ API production deployment:
+`dpl_HxEENZjfWxyrYDjTnjxuBntxU2pf`, commit `b05867a`.
+`GET /v1/environment` reports that commit and remains ready. GoCardless is configured.
+
+Previous NZ API production deployment, kept for rollback:
+`dpl_54T5cXoNgJRJUuYtavknX6x2QX4h`, commit `8ed803a`.
+
+Production settings present:
 
 - `HOSTED_PRODUCT_MODE=academy`
 - `STUDENTPAY_ENV=production`
 - `NZ_STUDENTPAY_API_BASE_URL=https://api.studentpay.co.nz`
-- `NZ_ENROLMENT_SESSION_SECRET` set as a new Production Secret for this host
-
-Still missing:
-
 - `PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO`
+- `NZ_ENROLMENT_SESSION_SECRET`
 
-The existing key is present as a Vercel Secret on `studentpay-nz-api` and `studentpay-academy-nz-enrolment`. Vercel does not return Secret values, and this workspace has no other authorised copy. The key was not rotated. Production NZ API `GET /v1/environment` remains ready on `8ed803a` and lists `ACADEMYAU_NZ_DEMO`. Catalogue reads without that provider key return `MISSING_API_KEY`. The Bela Production key is rejected for Academy with `PROVIDER_KEY_MISMATCH`.
+Zero upfront and NZD $2.50 weekly instalments meet the existing processor floors. Payment and security validation was not weakened.
 
 Do not reinstate the internal access code.
 
@@ -114,36 +121,81 @@ that selection unless the course and environment gates allow it.
 The final Pay in Full acceptance test for this demo is the Student Portal
 Pay in Full step after the live $5 plan exists.
 
+## Bank authorisation blocker
+
+Investigated on 24 December 2026 against Academy production
+`dpl_Dgzk3GJ17vvQ3hQ6dTLA62fgz6Ys` / `5d83e82` and NZ API runtime `8ed803a`.
+
+Root cause: the Academy API page uses the course-card checkout. That checkout
+treated mobile as optional and did not display a mobile error. Academy still
+requires a valid New Zealand mobile, or a non-New Zealand number with `+` and
+the country code. A blank mobile or an Australian `04` number left the bank
+section on "Ready to authorise." The click revalidated, stored a hidden mobile
+error, and returned without creating a checkout or opening GoCardless.
+
+A valid NZ mobile did create a checkout and reached GoCardless. The return page
+did not trust `https://www.academyaustralia.com` or the Academy API enrolment
+path, and it did not use the stored opportunity success URL. Same-tab return
+would have fallen back to `https://enrol.studentpay.co.nz/enrol/resume`.
+
+Fix:
+
+- Academy course-card checkout now requires and displays the mobile error. Bela still treats mobile as optional.
+- GoCardless return now allowlists the Academy, hosted Academy NZ, Bela, and OLI production origins and uses the stored success URL.
+- Academy `/enrol/resume` returns an Academy NZ API session to the API enrolment page.
+
+Live verification on `dpl_GF8AVcrUG9SspEEs45UHQa8JWFD6`:
+
+- Blank mobile and Australian `0412 345 678` show "Enter a valid mobile number. Use + and the country code outside New Zealand."
+- NZ mobile `021 000 0000` reaches "Ready to authorise." and opens GoCardless.
+- The check stopped on the GoCardless loading page. No bank was selected and no mandate or payment was created.
+- Bela, hosted Academy NZ, OLI, the Academy homepage, and the Student Portal sign-in page still load. Bela still allows Authorise with a blank mobile.
+
+## Existing enrolment records
+
+The owner's attempt did not create an Opportunity, checkout, or Direct Debit
+Authorisation. The owner should start again with their own details. Use a New
+Zealand mobile, or enter an Australian mobile as `+61…`. First payment date
+31 December 2026 remains selectable.
+
+Investigation records were left unchanged. None has a mandate:
+
+| Opportunity | Checkout | Direct Debit | Billing Request |
+|---|---|---|---|
+| `006RE00000iYXRdYAO` | `HOSTED-ACADEMYAU_NZ_DEMO-7a456d08-614a-4ba6-9049-b93226b20cb4` | `DDA-000484` | `BRQ01MAJW07E0G304EY5N323450FS` |
+| `006RE00000iYZgLYAW` | `HOSTED-ACADEMYAU_NZ_DEMO-c9f3e115-7161-4aaa-92d4-9de8eb19cb5d` | `DDA-000487` | `BRQ01MAJX4TDDCYH3JMWYDQGK69GJ` |
+
+Both are incomplete API-demo checkouts for the investigation identity, status
+Direct Debit Setup Required. The hosted comparison checkout
+`006RE00000iYY17YAG` / `DDA-000486` is also incomplete and was not changed.
+
 ## Release status
 
 | Gate | Result |
 |---|---|
-| PRODUCTION_PROVIDER_CONFIGURATION | PASS — PIC-00004 re-read on NZ Production |
-| PRODUCTION_SALESFORCE_COURSE | PASS — `a0TRE000012YJDI2A4` / `PCPV-000095` |
-| ACADEMY_PRODUCTION_API_CONFIGURATION | FAIL — Academy NZ provider key cannot be read from Vercel Secrets |
-| PUBLIC_ENROLMENT_ACCESS | FAIL — live course URL still 404 |
-| NZ_PAYMENT_PLAN_ENROLMENT_READY | FAIL — live $5 plan path not deployed |
-| ACADEMY_PRODUCTION_DEPLOYMENT | FAIL — PR #64 not merged; live Academy unchanged |
+| BANK_AUTHORISATION_ROOT_CAUSE | Silent mobile validation on the course-card checkout, plus an Academy return URL that was not allowlisted |
+| ACADEMY_API_CONFIGURATION | PASS |
+| GOCARDLESS_AUTHORISATION_FIX | PASS |
+| EXISTING_ENROLMENT_SESSION_INTEGRITY | PASS — no owner session; investigation records left untouched |
+| REGRESSION_TESTING | PASS |
+| PRODUCTION_ENROLMENT_READY | PASS — owner can start a new enrolment |
 
-PR #64 head `6a346f2` remains mergeable. Combined Vercel checks succeeded. PR #163 head `c59514f` remains documentation-only and CI green. Neither PR is merged.
+PRs:
 
-Live URLs after a successful release:
+- Academy checkout: https://github.com/dsherwood99/studentpay-provider-experience/pull/67
+- NZ API return: https://github.com/dsherwood99/studentpay-nz-api/pull/166
 
-- Homepage: https://www.academyaustralia.com/
-- Course: https://www.academyaustralia.com/providers/academy-australia/courses/makeup-artistry-api-demo
-- Enrolment: https://www.academyaustralia.com/providers/academy-australia/courses/makeup-artistry-api-demo/enrol
+Live enrolment:
+https://www.academyaustralia.com/providers/academy-australia/courses/makeup-artistry-api-demo/enrol
 
-Rollback: keep Academy Production on the current live deployment
-`dpl_674HFVXQoQbBZAdNztTEX6HhDroZ`, or redeploy previous Academy commit
-`c3e26b8` if a later Academy production deploy must be reversed. NZ API
-runtime stays on `8ed803a`.
+Rollback: redeploy Academy `dpl_Dgzk3GJ17vvQ3hQ6dTLA62fgz6Ys` and promote NZ API
+`dpl_54T5cXoNgJRJUuYtavknX6x2QX4h` if this release must be reversed.
 
-## Owner action required to resume release
+## Owner action
 
-Do not paste secret values into chat, GitHub, or documents.
-
-1. Provide the existing Production `PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO` through an authorised secret channel, or add that same existing value to Academy Production env `studentpay-academy-australia-demo`. Do not rotate it unless it is missing or invalid.
-2. After the key is present, merge PR #64 into `codex/academy-nz-enrolment-demo`, deploy that Academy release, and verify the live URLs and catalogue.
+Start a new enrolment on the live page. Complete the bank authorisation
+personally. Do not resume the investigation checkouts. After the plan is
+confirmed, continue with the Student Portal Pay in Full acceptance test.
 
 ## Relationship to E13
 
