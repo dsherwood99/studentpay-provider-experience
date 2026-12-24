@@ -1,7 +1,7 @@
 # Academy Australia NZ Enrolment Integration (API) demo
 
-**Date:** 23 December 2026  
-**Status:** Production Salesforce course created. Academy Production NZ URL, environment, and session secret configured. Release blocked because the existing Academy NZ provider API key is stored as a Vercel Secret and cannot be read back for reuse. Not deployed. No live plan created.
+**Date:** 24 December 2026  
+**Status:** Public Production demonstration is live. The owner can complete the NZD $5.00 payment-plan enrolment. No live plan has been created from this release.
 
 This tracker covers the Academy Australia New Zealand API example on the
 Academy demonstration site. It is the production counterpart to the hosted
@@ -12,19 +12,19 @@ after the owner completes a live enrolment.
 
 | Item | Status |
 |---|---|
-| Academy-branded course page `Makeup Artistry — NZ Demo` | Prepared |
-| Homepage card: Makeup Artistry, NZD $5.00, interest-free plan; enrolment Pay in Full coming soon | Prepared |
-| Reuse of NZ Enrolment Checkout: create, agreement, Stripe, GoCardless, confirmation | Prepared |
-| Production NZ API `https://api.studentpay.co.nz` and provider `ACADEMYAU_NZ_DEMO` | API ready; Academy host key not yet copied |
-| Public enrolment, consistent with the Australian and hosted NZ demonstrations | Prepared in code; live URLs not deployed |
-| Australian API example unchanged | Required |
-| Hosted AU and NZ checkout examples unchanged | Required |
-| Bela and OLI pages unchanged | Required |
+| Academy-branded course page `Makeup Artistry — NZ Demo` | Live |
+| Homepage card: Makeup Artistry, NZD $5.00, interest-free plan; enrolment Pay in Full coming soon | Live |
+| Reuse of NZ Enrolment Checkout: create, agreement, Stripe, GoCardless, confirmation | Live |
+| Production NZ API `https://api.studentpay.co.nz` and provider `ACADEMYAU_NZ_DEMO` | Live catalogue loaded on the Academy enrol page |
+| Public enrolment, consistent with the Australian and hosted NZ demonstrations | Live; no access code |
+| Australian API example unchanged | Confirmed live |
+| Hosted AU and NZ checkout examples unchanged | Confirmed live |
+| Bela and OLI pages unchanged | Confirmed live |
 | Flexible payments, activity feed, and canary allowlists unchanged | Required |
 
 ## Production provider configuration
 
-Owner-confirmed NZ Production Provider Integration Configuration, re-read on 23 December 2026:
+Owner-confirmed NZ Production Provider Integration Configuration:
 
 | Field | Value |
 |---|---|
@@ -38,8 +38,6 @@ Owner-confirmed NZ Production Provider Integration Configuration, re-read on 23 
 | API Enabled | true |
 | Pay in Full Enabled | false (left unchanged) |
 | Support Email | partners@studentpay.co.nz |
-
-Organisation `StudentPay NZ`, `IsSandbox=false`, instance `https://studentpaynz.my.salesforce.com`.
 
 Do not create a new PIC, duplicate Account, or alternative provider code.
 
@@ -68,28 +66,20 @@ Created on PIC-00004. Hosted checkout course `makeup-artistry-demo` was not modi
 
 Hosted course `PC-000094` / `makeup-artistry-demo` remains Active at NZD $1,200.00, 60 × NZD $20.00.
 
-Billing, notifications, and settlement: the new course reuses PIC-00004. Failed-payment and late fees remain disabled. The existing hosted Academy NZ opportunity recorded `Fees_Charged__c = 0`. Academy Australia has no separate `Provider_Commercial_Terms__c` record; creating this course does not add one. No enrolment, opportunity, or payment was created.
+On 24 December 2026 the live Academy enrol page loaded the authoritative Production catalogue for this course: NZD $5.00, upfront NZD $0.00, weekly NZD $2.50, 2 repayments. No enrolment, opportunity, or payment was created during release verification.
 
 ## Academy Production Vercel configuration
 
 Project serving `https://www.academyaustralia.com/`:
 `studentpay-academy-australia-demo` on team `student-pay`.
 
-Live deployment id remains:
-`dpl_674HFVXQoQbBZAdNztTEX6HhDroZ`.
+Live deployment id:
+`dpl_Dgzk3GJ17vvQ3hQ6dTLA62fgz6Ys`.
 
-Production settings now present:
+Merge commit:
+`5d83e82d94fe1b19ca3eea527aa655caa3341d03`.
 
-- `HOSTED_PRODUCT_MODE=academy`
-- `STUDENTPAY_ENV=production`
-- `NZ_STUDENTPAY_API_BASE_URL=https://api.studentpay.co.nz`
-- `NZ_ENROLMENT_SESSION_SECRET` set as a new Production Secret for this host
-
-Still missing:
-
-- `PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO`
-
-The existing key is present as a Vercel Secret on `studentpay-nz-api` and `studentpay-academy-nz-enrolment`. Vercel does not return Secret values, and this workspace has no other authorised copy. The key was not rotated. Production NZ API `GET /v1/environment` remains ready on `8ed803a` and lists `ACADEMYAU_NZ_DEMO`. Catalogue reads without that provider key return `MISSING_API_KEY`. The Bela Production key is rejected for Academy with `PROVIDER_KEY_MISMATCH`.
+The live enrol page loaded the Production course, which confirms the Academy host can authenticate to `https://api.studentpay.co.nz` as `ACADEMYAU_NZ_DEMO`. The existing provider key was not rotated. Secret values are not recorded here.
 
 Do not reinstate the internal access code.
 
@@ -107,7 +97,7 @@ Owner-run only. Do not create a live plan from this change.
 Pay in Full **at enrolment** is a separate E13 path. PIC Pay in Full Enabled
 remains false. NZ production API enrolment Pay in Full remains fail-closed
 until `ENROLMENT_PAY_IN_FULL_ENABLED=true` and
-`ENROLMENT_PAY_IN_FULL_SF_READY=true`. Public copy now says enrolment Pay in
+`ENROLMENT_PAY_IN_FULL_SF_READY=true`. Public copy says enrolment Pay in
 Full is coming soon. Checkout keeps the Pay in Full implementation and hides
 that selection unless the course and environment gates allow it.
 
@@ -118,32 +108,33 @@ Pay in Full step after the live $5 plan exists.
 
 | Gate | Result |
 |---|---|
-| PRODUCTION_PROVIDER_CONFIGURATION | PASS — PIC-00004 re-read on NZ Production |
-| PRODUCTION_SALESFORCE_COURSE | PASS — `a0TRE000012YJDI2A4` / `PCPV-000095` |
-| ACADEMY_PRODUCTION_API_CONFIGURATION | FAIL — Academy NZ provider key cannot be read from Vercel Secrets |
-| PUBLIC_ENROLMENT_ACCESS | FAIL — live course URL still 404 |
-| NZ_PAYMENT_PLAN_ENROLMENT_READY | FAIL — live $5 plan path not deployed |
-| ACADEMY_PRODUCTION_DEPLOYMENT | FAIL — PR #64 not merged; live Academy unchanged |
+| PRODUCTION_PROVIDER_CONFIGURATION | PASS — PIC-00004 reused; live Academy host authenticates as `ACADEMYAU_NZ_DEMO` |
+| PRODUCTION_SALESFORCE_COURSE | PASS — live Production catalogue returned the $5.00 / $0.00 / $2.50 / 2-instalment course |
+| ACADEMY_PRODUCTION_API_CONFIGURATION | PASS — live enrol page loaded the Production catalogue |
+| PUBLIC_ENROLMENT_ACCESS | PASS — course and enrol pages load without an access code |
+| NZ_PAYMENT_PLAN_ENROLMENT_READY | PASS — live $5 plan checkout is available for the owner |
+| ACADEMY_PRODUCTION_DEPLOYMENT | PASS — `dpl_Dgzk3GJ17vvQ3hQ6dTLA62fgz6Ys` on the custom domain |
 
-PR #64 head `6a346f2` remains mergeable. Combined Vercel checks succeeded. PR #163 head `c59514f` remains documentation-only and CI green. Neither PR is merged.
+PR #64 merged into `codex/academy-nz-enrolment-demo` as `5d83e82`. PR #163 merged to NZ API `main` as documentation only. Production NZ API runtime remains `8ed803a`.
 
-Live URLs after a successful release:
+Live URLs:
 
 - Homepage: https://www.academyaustralia.com/
 - Course: https://www.academyaustralia.com/providers/academy-australia/courses/makeup-artistry-api-demo
 - Enrolment: https://www.academyaustralia.com/providers/academy-australia/courses/makeup-artistry-api-demo/enrol
 
-Rollback: keep Academy Production on the current live deployment
-`dpl_674HFVXQoQbBZAdNztTEX6HhDroZ`, or redeploy previous Academy commit
-`c3e26b8` if a later Academy production deploy must be reversed. NZ API
-runtime stays on `8ed803a`.
+Rollback: redeploy previous Academy Production deployment
+`dpl_674HFVXQoQbBZAdNztTEX6HhDroZ`, or previous Academy commit `c3e26b8`.
+NZ API runtime stays on `8ed803a`.
 
-## Owner action required to resume release
+## Owner action
 
 Do not paste secret values into chat, GitHub, or documents.
 
-1. Provide the existing Production `PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO` through an authorised secret channel, or add that same existing value to Academy Production env `studentpay-academy-australia-demo`. Do not rotate it unless it is missing or invalid.
-2. After the key is present, merge PR #64 into `codex/academy-nz-enrolment-demo`, deploy that Academy release, and verify the live URLs and catalogue.
+1. Complete the live NZD $5.00 payment-plan enrolment, Student Agreement, and GoCardless Direct Debit Authorisation.
+2. After the plan exists, separately approve adding its plan number to the Student Portal flexible-payment and activity-feed canaries.
+
+A mobile header overflow remains on Academy pages: the enrolments email control extends past a 390px viewport. That does not block the live $5 enrolment path.
 
 ## Relationship to E13
 
