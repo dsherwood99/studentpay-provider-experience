@@ -114,7 +114,10 @@ import type {
   NzPublicTenant,
   NzStudentDetails,
 } from "@/lib/nz-enrolment/types";
-import { validateStudentDetails } from "@/lib/nz-enrolment/validation";
+import {
+  nzCheckoutRequiresMobile,
+  validateStudentDetails,
+} from "@/lib/nz-enrolment/validation";
 import {
   ddaPopupPreparingHtml,
   handleManuallyClosedDdaPopup,
@@ -497,7 +500,7 @@ export function NzEnrolmentCheckout({
     paymentPlanCourseFeeCents: course.paymentPlanCourseFeeCents,
     taxPresentation,
   });
-  const mobileRequired = tenant.slug !== "bela-nz";
+  const mobileRequired = nzCheckoutRequiresMobile(tenant.slug);
   const studentValid = studentDetailsAreValid(resolvedStudent, {
     requireMobile: mobileRequired,
   });

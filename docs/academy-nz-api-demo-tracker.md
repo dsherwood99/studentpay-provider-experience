@@ -1,25 +1,37 @@
 # Academy Australia NZ Enrolment Integration (API) demo
 
-**Date:** 24 December 2026  
-**Status:** Production enrolment page is live. The bank-authorisation blocker is fixed. The owner should start a new enrolment. No owner mandate or payment has been created.
+**Date:** 2 January 2027  
+**Status:** Academy Australia API enrolment remains live with the bank-authorisation mobile-error fix. Dedicated hosted Academy NZ checkout still serves production commit `29c6097`, which does not include that course-card mobile-error display. Source control now consolidates the live Academy NZ lineage, the later Academy NZ API pages, and the established bank-authorisation fix. This document is not a production release. Do not merge to `main` until a production rebuild of the Provider Experience hosts is separately authorised.
 
 This tracker covers the Academy Australia New Zealand API example on the
 Academy demonstration site. It is the production counterpart to the hosted
 New Zealand checkout, and it is the remaining Pay in Full acceptance path
 after the owner completes a live enrolment.
 
+## 2 January 2027 source-control position
+
+Reverified on 2 January 2027, Australia/Sydney. No enrolment, mandate, or payment was created.
+
+| Surface | Live deployment | Commit |
+|---|---|---|
+| `https://www.academyaustralia.com/` and the Academy NZ API enrol page | `dpl_GF8AVcrUG9SspEEs45UHQa8JWFD6` | Claimed `de00c21` in the 24 December 2026 release note. Live JavaScript on the API enrol page requires and displays the mobile error. The git SHA behind that deployment ID was not independently reconfirmed from Vercel. |
+| `https://studentpay-academy-nz-enrolment.vercel.app/enrol/academy-australia-nz/makeup-artistry-demo` | `dpl_J8bS95dsZhXotEREtLcEzB5z34bw` | `29c6097`. GitHub maps that deployment ID to this commit. Live JavaScript still validates the course-card form with mobile optional, so a blank Academy mobile can leave bank authorisation without a visible mobile error. |
+| OLI, Bela NZ, and `studentpay-provider-experience` production aliases | unchanged from `main` `c532ac8` | `c532ac8` |
+
+`29c6097` is preserved on `cursor/preserve-academy-nz-live-7ed8`. Academy production does not follow `main`. A merge to `main` rebuilds the Provider Experience Vercel projects whose production branch is `main`.
+
 ## Scope
 
 | Item | Status |
 |---|---|
-| Academy-branded course page `Makeup Artistry — NZ Demo` | Prepared |
-| Homepage card: Makeup Artistry, NZD $5.00, interest-free plan; enrolment Pay in Full coming soon | Prepared |
-| Reuse of NZ Enrolment Checkout: create, agreement, Stripe, GoCardless, confirmation | Prepared |
+| Academy-branded course page `Makeup Artistry — NZ Demo` | Live |
+| Homepage card: Makeup Artistry, NZD $5.00, interest-free plan; enrolment Pay in Full coming soon | Live |
+| Reuse of NZ Enrolment Checkout: create, agreement, Stripe, GoCardless, confirmation | Live |
 | Production NZ API `https://api.studentpay.co.nz` and provider `ACADEMYAU_NZ_DEMO` | Live |
 | Public enrolment, consistent with the Australian and hosted NZ demonstrations | Live |
-| Australian API example unchanged | Required |
-| Hosted AU and NZ checkout examples unchanged | Required |
-| Bela and OLI pages unchanged | Required |
+| Australian API example unchanged | Confirmed live on 2 January 2027 |
+| Hosted AU and NZ checkout examples unchanged | Confirmed live on 2 January 2027 |
+| Bela and OLI pages unchanged | Confirmed live on 2 January 2027 |
 | Flexible payments, activity feed, and canary allowlists unchanged | Required |
 
 ## Production provider configuration
