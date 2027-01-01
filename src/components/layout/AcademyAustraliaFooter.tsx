@@ -1,5 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
+import {
+  ACADEMY_AU_PLAN_PATH,
+  ACADEMY_COURSES_PATH,
+  ACADEMY_NZ_CHECKOUT_PATH,
+} from "@/lib/academy-markets";
 
 export function AcademyAustraliaFooter() {
   return (
@@ -22,30 +27,21 @@ export function AcademyAustraliaFooter() {
           </Link>
 
           <p>
-            Flexible online courses with practical learning, tutor support and
-            payment options that fit real life.
+            Academy Australia demonstrates an Australian weekly plan and a New
+            Zealand weekly plan on the same site.
           </p>
         </div>
 
         <div className="platform-footer__links">
           <div>
-            <p className="platform-footer__heading">Explore</p>
-            <Link href="/providers/academy-australia/courses">Courses</Link>
-            <Link href="/providers/academy-australia/courses/au-payment-plans">
-              AU payment plans
-            </Link>
-            <Link href="/#payment-options">Payment options</Link>
-            <Link href="/providers/academy-australia/courses/criminal-psychology/enrol">
-              Enrol now
-            </Link>
+            <p className="platform-footer__heading">Markets</p>
+            <Link href={ACADEMY_AU_PLAN_PATH}>Australia</Link>
+            <Link href={ACADEMY_NZ_CHECKOUT_PATH}>New Zealand</Link>
+            <Link href={ACADEMY_COURSES_PATH}>Courses</Link>
           </div>
 
           <div>
-            <p className="platform-footer__heading">Get started</p>
-            <Link href="/providers/academy-australia/courses/criminal-psychology/enrol">
-              Enrol in Criminal Psychology
-            </Link>
-            <a href="tel:1300000000">1300 000 000</a>
+            <p className="platform-footer__heading">Contact</p>
             <a href="mailto:enrolments@academyaustralia.com">
               enrolments@academyaustralia.com
             </a>
@@ -55,7 +51,7 @@ export function AcademyAustraliaFooter() {
 
       <div className="page-shell platform-footer__bottom">
         <span>© {new Date().getFullYear()} Academy Australia</span>
-        <span>Flexible online learning for career-focused students</span>
+        <span>Australia and New Zealand payment plans</span>
       </div>
     </footer>
   );

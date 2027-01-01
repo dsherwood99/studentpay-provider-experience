@@ -51,6 +51,8 @@ import {
   sanitiseStudent,
   validateStudentDetails,
 } from "@/lib/nz-enrolment/validation";
+import { assertAcademyNzApiDemoAdmission } from "@/lib/nz-api-demo/access-session";
+import { hostedCheckoutReturnPath } from "@/lib/nz-api-demo/course";
 import type { NzCourse, NzPlanSelection, NzTenant } from "@/lib/nz-enrolment/types";
 
 export const runtime = "nodejs";
@@ -86,6 +88,10 @@ export async function GET(request: Request) {
   }
 
   const { tenant } = resolved;
+  const admission = await assertAcademyNzApiDemoAdmission(providerSlug, courseSlug);
+  if (admission) {
+    return admission;
+  }
   if (courseSlug) {
     const authoritative = await resolveAuthoritativeHostedCourseBySlug(
       tenant,
@@ -211,6 +217,10 @@ export async function POST(request: Request) {
 
   const providerSlug = body.providerSlug?.trim() || "";
   const courseSlug = body.courseSlug?.trim() || "";
+  const admission = await assertAcademyNzApiDemoAdmission(providerSlug, courseSlug);
+  if (admission) {
+    return admission;
+  }
   const resolved = await resolveAuthoritativeCourseContext(providerSlug, courseSlug);
   if (resolved.error || !resolved.tenant || !resolved.course) {
     return resolved.error || jsonError(404, "PROVIDER_NOT_FOUND");
@@ -282,7 +292,7 @@ export async function POST(request: Request) {
   });
 
   const origin = publicBaseUrl(request);
-  const returnPath = `/enrol/${tenant.slug}/${course.slug}`;
+  const returnPath = hostedCheckoutReturnPath(tenant.slug, course.slug);
 
   if (payInFullRequested) {
     return createPayInFullCheckout({

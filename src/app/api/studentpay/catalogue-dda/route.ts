@@ -1,7 +1,9 @@
+import { timingSafeEqual } from "node:crypto";
 import { getCatalogueCourse } from "@/lib/provider-experience/catalogue-server";
 import {
   catalogueConfirmBlockedInThisPhase,
   isCatalogueDdaReady,
+  publicCatalogueDda,
   sanitiseCatalogueDdaError,
   validateCatalogueDdaAccess,
   type CatalogueDdaRecord
@@ -18,17 +20,41 @@ type DdaBody = CatalogueAgreementAcceptancePayload & {
   providerSlug?: string;
   courseSlug?: string;
   checkout_id?: string;
+  checkout_token?: string;
 };
 
 type CheckoutDdaResponse = {
   success?: boolean;
+  checkout_token?: string | null;
   student_agreement?: { version?: string | null };
   payment_plan_agreement?: { version?: string | null };
-  checkout?: { status?: string | null; stage_name?: string | null };
+  checkout?: {
+    status?: string | null;
+    stage_name?: string | null;
+    checkout_token?: string | null;
+  };
   records?: { dda_id?: string | null };
-  direct_debit?: CatalogueDdaRecord | null;
+  direct_debit?: (CatalogueDdaRecord & { token?: string | null }) | null;
   provider?: { provider_code?: string | null };
 };
+
+function tokensMatch(expected: string, presented: string): boolean {
+  const left = Buffer.from(expected);
+  const right = Buffer.from(presented);
+  if (left.length === 0 || left.length !== right.length) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
+
+function storedCheckoutToken(json: CheckoutDdaResponse): string {
+  return (
+    json.checkout_token ||
+    json.checkout?.checkout_token ||
+    json.direct_debit?.token ||
+    ""
+  ).trim();
+}
 
 function jsonError(status: number, code: string, message: string) {
   return Response.json(
@@ -60,14 +86,19 @@ export async function GET(request: Request) {
   const providerSlug = url.searchParams.get("providerSlug") || "";
   const courseSlug = url.searchParams.get("courseSlug") || "";
   const checkoutId = url.searchParams.get("checkout_id") || "";
+  const checkoutToken = url.searchParams.get("checkout_token") || "";
   const provider = getProviderBySlug(providerSlug);
 
   if (!isCatalogueProvider(provider)) {
     return jsonError(403, "PROVIDER_NOT_CATALOGUE", "Direct debit setup for this path is only available to the catalogue provider.");
   }
 
-  if (!courseSlug || !checkoutId) {
-    return jsonError(400, "MISSING_FIELDS", "providerSlug, courseSlug and checkout_id are required.");
+  if (!courseSlug || !checkoutId || !checkoutToken) {
+    return jsonError(
+      400,
+      "MISSING_FIELDS",
+      "providerSlug, courseSlug, checkout_id and checkout_token are required.",
+    );
   }
 
   const binding = getProviderCheckoutBinding(provider.code);
@@ -84,6 +115,10 @@ export async function GET(request: Request) {
     return jsonError(403, "PROVIDER_MISMATCH", "This checkout does not belong to the requested provider.");
   }
 
+  if (!tokensMatch(storedCheckoutToken(json), checkoutToken)) {
+    return jsonError(403, "CHECKOUT_TOKEN_REQUIRED", "This checkout could not be verified.");
+  }
+
   return Response.json({
     success: true,
     checkout_id: checkoutId,
@@ -91,7 +126,7 @@ export async function GET(request: Request) {
     confirm_blocked: catalogueConfirmBlockedInThisPhase(),
     stage_name: json.checkout?.stage_name || null,
     checkout_status: json.checkout?.status || null,
-    direct_debit: json.direct_debit || null
+    direct_debit: publicCatalogueDda(json.direct_debit)
   });
 }
 
@@ -112,8 +147,12 @@ export async function POST(request: Request) {
     return jsonError(403, "PROVIDER_NOT_CATALOGUE", "Direct debit setup for this path is only available to the catalogue provider.");
   }
 
-  if (!body.courseSlug || !body.checkout_id) {
-    return jsonError(400, "MISSING_FIELDS", "providerSlug, courseSlug and checkout_id are required.");
+  if (!body.courseSlug || !body.checkout_id || !body.checkout_token) {
+    return jsonError(
+      400,
+      "MISSING_FIELDS",
+      "providerSlug, courseSlug, checkout_id and checkout_token are required.",
+    );
   }
 
   const courseLoad = await getCatalogueCourse(provider, body.courseSlug);
@@ -136,6 +175,10 @@ export async function POST(request: Request) {
   );
   if (!upstream.ok || json.success === false) {
     return jsonError(upstream.status || 502, "CHECKOUT_LOOKUP_FAILED", "Unable to reload checkout DDA state.");
+  }
+
+  if (!tokensMatch(storedCheckoutToken(json), body.checkout_token)) {
+    return jsonError(403, "CHECKOUT_TOKEN_REQUIRED", "This checkout could not be verified.");
   }
 
   const access = validateCatalogueDdaAccess({
@@ -200,6 +243,6 @@ export async function POST(request: Request) {
     confirm_blocked: catalogueConfirmBlockedInThisPhase(),
     dda_id: setupJson.dda_id || setupJson.direct_debit?.dda_id || json.records?.dda_id || null,
     setup_url: setupUrl,
-    direct_debit: setupJson.direct_debit || null
+    direct_debit: publicCatalogueDda(setupJson.direct_debit)
   });
 }

@@ -48,15 +48,15 @@ export const fullStackCourseContent: SimpleCourseContent = {
 };
 
 export const photographyCourseContent: SimpleCourseContent = {
-  breadcrumbLabel: "New Zealand",
-  breadcrumbHref: "/#nz-courses",
+  breadcrumbLabel: "Sample courses",
+  breadcrumbHref: "/providers/academy-australia/courses",
   script: "Professional photography",
   heroLead:
     "Turn a passion for capturing the world into professional skill — with flexible online study, tutor support and payment options that fit real life.",
   providerName: "Careers Collectiv",
   providerBlurb: [
     "Careers Collectiv specialises in 100% online short courses that let students study when it suits them, with 24/7 access to expert tutor support. Courses are chosen to help people develop a new career, deepen a skill, or explore a passion.",
-    "This demonstration page shows how StudentPay can sit inside a New Zealand educator’s course marketing and enrolment journey — with upfront payment or flexible weekly plans available before checkout.",
+    "This is a sample course page. It is not the New Zealand payment plan. The New Zealand plan is Makeup Artistry, on the weekly checkout.",
   ],
   overview: [
     "If you have a passion for capturing the world around you through photography, this course is designed to set your career in motion — whether you are a beginner or looking to refine existing skills.",

@@ -5,12 +5,17 @@ import { NzCourseConfigurationUnavailable } from "@/components/nz-enrolment/Cour
 import { NzCourseLegalGate } from "@/components/nz-enrolment/CourseLegalGate";
 import { NzCoursePlanNotOpen } from "@/components/nz-enrolment/CoursePlanNotOpen";
 import { NzCourseNotFound } from "@/components/nz-enrolment/CourseNotFound";
+import { ACADEMY_NZ_HOSTED_CHECKOUT_URL } from "@/lib/academy-markets";
 import { NzEnrolmentCheckout } from "@/components/nz-enrolment/EnrolmentCheckout";
 import { getCourseBySlug } from "@/config/courses";
 import { getProviderBySlug } from "@/config/providers";
 import { toPublicCourse } from "@/lib/nz-enrolment/courses";
 import { resolveAuthoritativeHostedCourseBySlug } from "@/lib/nz-enrolment/api-catalogue-overlay";
-import { isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
+import {
+  isAcademyHostedNzCheckout,
+  isNzCheckoutRouteEnabled,
+  isNzEnrolmentProductAvailable,
+} from "@/lib/nz-enrolment/environment";
 import { resolveHostedPayInFullEligibility } from "@/lib/nz-enrolment/pay-in-full";
 import { presentHostedCourseForReview } from "@/lib/nz-enrolment/review-draft-agreement";
 import {
@@ -23,6 +28,7 @@ import { isCatalogueProvider } from "@/lib/provider-experience/catalogue";
 import { getCatalogueCourse } from "@/lib/provider-experience/catalogue-server";
 import { getProviderExperienceConfig } from "@/lib/provider-experience/checkout";
 import { isProviderSlugBlockedByDeployment } from "@/lib/provider-experience/provider-bindings";
+import { NZ_API_DEMO_ENROL_PATH } from "@/lib/nz-api-demo/course";
 import type { EnrolmentPaymentOption } from "@/types/enrolment";
 
 type EnrolmentPageProps = {
@@ -38,8 +44,19 @@ type EnrolmentPageProps = {
 
 export async function generateMetadata({ params }: EnrolmentPageProps) {
   const { providerSlug, courseSlug } = await params;
-  if (!isNzEnrolmentProductAvailable()) {
+  if (
+    !isNzCheckoutRouteEnabled(providerSlug) &&
+    !isAcademyHostedNzCheckout(providerSlug)
+  ) {
     return {};
+  }
+  if (!isNzCheckoutRouteEnabled(providerSlug)) {
+    return {
+      title: "Makeup Artistry | Academy Australia",
+      description:
+        "New Zealand weekly payment plan for Academy Australia Makeup Artistry.",
+      robots: { index: false, follow: false },
+    };
   }
   const tenant = getNzTenantBySlug(providerSlug);
   const resolved = tenant
@@ -77,7 +94,28 @@ export default async function EnrolmentPage({
 }: EnrolmentPageProps) {
   const { providerSlug, courseSlug } = await params;
   const { payment, dda } = await searchParams;
-  if (isNzEnrolmentProductAvailable()) {
+
+  if (isAcademyHostedNzCheckout(providerSlug)) {
+    if (courseSlug === "makeup-artistry-api-demo") {
+      const query = new URLSearchParams();
+      if (payment) query.set("payment", payment);
+      if (dda) query.set("dda", dda);
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
+      redirect(`${NZ_API_DEMO_ENROL_PATH}${suffix}`);
+    }
+    if (courseSlug !== "makeup-artistry-demo") {
+      notFound();
+    }
+    redirect(ACADEMY_NZ_HOSTED_CHECKOUT_URL);
+  }
+
+  if (isNzCheckoutRouteEnabled(providerSlug)) {
+    if (
+      providerSlug === "academy-australia-nz" &&
+      courseSlug !== "makeup-artistry-demo"
+    ) {
+      notFound();
+    }
     const nzTenant = getNzTenantBySlug(providerSlug);
     if (!nzTenant) {
       notFound();
@@ -128,7 +166,7 @@ export default async function EnrolmentPage({
           course: nzCourse,
         });
     const presented = presentHostedCourseForReview(overlayTenant, nzCourse);
-    return (
+    const checkout = (
       <NzEnrolmentCheckout
         tenant={toPublicTenant(overlayTenant)}
         course={toPublicCourse(presented)}
@@ -138,6 +176,19 @@ export default async function EnrolmentPage({
         reviewMode={reviewMode}
         initialPaymentQuery={payment || null}
       />
+    );
+    if (isNzEnrolmentProductAvailable()) {
+      return checkout;
+    }
+    return (
+      <>
+        <p className="au-plan-notice page-shell" role="note">
+          New Zealand weekly plan. The first payment is a weekday within 30
+          days, and the bank account is authorised before you confirm. Pay in
+          full is not offered.
+        </p>
+        {checkout}
+      </>
     );
   }
 

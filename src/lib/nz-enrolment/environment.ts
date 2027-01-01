@@ -39,13 +39,10 @@ export function getStudentpayEnv(): StudentpayEnv | null {
  * When set, only this tenant slug is visible on the deployment.
  */
 const BELA_HOSTED_PROJECT_HOST = "studentpay-nz-bela-enrolment";
+const ACADEMY_NZ_HOSTED_PROJECT_HOST = "studentpay-academy-nz-enrolment";
 
-/**
- * True on the dedicated Bela NZ Vercel project. Preview deployments often
- * expose the project name on VERCEL_URL while the production domain is custom.
- */
-export function isBelaHostedProjectDeployment(): boolean {
-  const signal = [
+function hostedProjectSignal(): string {
+  return [
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
     process.env.VERCEL_URL,
     process.env.VERCEL_BRANCH_URL,
@@ -53,7 +50,22 @@ export function isBelaHostedProjectDeployment(): boolean {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-  return signal.includes(BELA_HOSTED_PROJECT_HOST);
+}
+
+/**
+ * True on the dedicated Bela NZ Vercel project. Preview deployments often
+ * expose the project name on VERCEL_URL while the production domain is custom.
+ */
+export function isBelaHostedProjectDeployment(): boolean {
+  return hostedProjectSignal().includes(BELA_HOSTED_PROJECT_HOST);
+}
+
+/**
+ * True on the dedicated Academy Australia NZ Vercel project. Must not match
+ * the Australian Academy demo project (`studentpay-academy-australia-demo`).
+ */
+export function isAcademyNzHostedProjectDeployment(): boolean {
+  return hostedProjectSignal().includes(ACADEMY_NZ_HOSTED_PROJECT_HOST);
 }
 
 export function configuredNzHostedTenantSlug(): string | null {
@@ -64,7 +76,68 @@ export function configuredNzHostedTenantSlug(): string | null {
   if (isBelaHostedProjectDeployment()) {
     return "bela-nz";
   }
+  if (isAcademyNzHostedProjectDeployment()) {
+    return "academy-australia-nz";
+  }
   return null;
+}
+
+export const ACADEMY_NZ_DEMO_TENANT = "academy-australia-nz";
+export const ACADEMY_NZ_DEMO_PROVIDER_CODE = "ACADEMYAU_NZ_DEMO";
+
+/**
+ * Australian Academy host, with the New Zealand production enrolment service
+ * configured. This does not turn the rest of the NZ catalogue on.
+ */
+export function academyNzDemoConfigured(): boolean {
+  if (getHostedProductMode() !== "academy") {
+    return false;
+  }
+  if (getStudentpayEnv() !== "production") {
+    return false;
+  }
+  const api =
+    process.env.NZ_STUDENTPAY_API_BASE_URL?.trim().replace(/\/$/, "") || "";
+  if (api !== NZ_PRODUCTION_API_BASE_URL) {
+    return false;
+  }
+  if (!process.env.PROVIDER_API_KEY_ACADEMYAU_NZ_DEMO?.trim()) {
+    return false;
+  }
+  const secret =
+    process.env.NZ_ENROLMENT_SESSION_SECRET?.trim() ||
+    process.env.ENROLMENT_CHECKOUT_SESSION_SECRET?.trim() ||
+    "";
+  return secret.length >= 16;
+}
+
+export function isAcademyHostedNzCheckout(providerSlug: string): boolean {
+  return (
+    getHostedProductMode() === "academy" &&
+    providerSlug === ACADEMY_NZ_DEMO_TENANT
+  );
+}
+
+export function isNzCheckoutRouteEnabled(providerSlug: string): boolean {
+  if (isNzEnrolmentProductAvailable()) {
+    return true;
+  }
+  return (
+    academyNzDemoConfigured() && providerSlug === ACADEMY_NZ_DEMO_TENANT
+  );
+}
+
+export function isAcademyNzDemoDeployment(): boolean {
+  if (academyNzDemoConfigured()) {
+    return true;
+  }
+  return (
+    configuredNzHostedTenantSlug() === ACADEMY_NZ_DEMO_TENANT &&
+    getHostedProductMode() === "nz_enrolment" &&
+    getStudentpayEnv() === "production" &&
+    process.env.NZ_STUDENTPAY_API_BASE_URL?.trim().replace(/\/$/, "") ===
+      NZ_PRODUCTION_API_BASE_URL
+  );
 }
 
 export function isProductionAppEnv(): boolean {
@@ -123,6 +196,14 @@ export function getHostedProductMode(): HostedProductMode {
     return "nz_enrolment";
   }
 
+  if (
+    !configured &&
+    isAcademyNzHostedProjectDeployment() &&
+    !configuredDeploymentProviderCode()
+  ) {
+    return "nz_enrolment";
+  }
+
   const bound = configuredDeploymentProviderCode();
   if (bound === "BELA") {
     return "bela";
@@ -141,7 +222,7 @@ export function resolveNzApiBaseUrl(): {
   url?: string;
   error?: NzEnvErrorCode;
 } {
-  if (!isNzEnrolmentProductAvailable()) {
+  if (!isNzEnrolmentProductAvailable() && !academyNzDemoConfigured()) {
     return { error: "NZ_HOSTED_PRODUCT_DISABLED" };
   }
 
@@ -183,22 +264,8 @@ export function requireNzEnrolmentSessionSecret(): {
     process.env.ENROLMENT_CHECKOUT_SESSION_SECRET?.trim() ||
     "";
 
-  if (isProductionAppEnv()) {
-    if (secret.length < 16) {
-      return { error: "SESSION_NOT_CONFIGURED" };
-    }
-    return { secret };
+  if (secret.length < 16) {
+    return { error: "SESSION_NOT_CONFIGURED" };
   }
-
-  if (secret.length >= 16) {
-    return { secret };
-  }
-
-  if (isNzEnrolmentProductAvailable() && getStudentpayEnv() === "sandbox") {
-    if (secret.length < 16) {
-      return { error: "SESSION_NOT_CONFIGURED" };
-    }
-  }
-
-  return { secret: secret || "nz-enrolment-checkout-dev-secret" };
+  return { secret };
 }

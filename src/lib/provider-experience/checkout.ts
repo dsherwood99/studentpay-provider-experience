@@ -278,12 +278,8 @@ export function getProviderExperienceConfig() {
     process.env.STUDENTPAY_PROVIDER_ACCOUNT_ID ||
     "";
 
-  // Default off in deployed environments with credentials so sandbox E2E hits
-  // StudentPay. Opt in explicitly for local harness work without an API key.
-  const mockModeEnv = process.env.HARNESS_MOCK_MODE?.toLowerCase();
-  const mockMode =
-    mockModeEnv === "true" ||
-    (mockModeEnv !== "false" && !(apiKey && providerAccountId));
+  // Fake success is opt-in. Missing credentials fail closed.
+  const mockMode = process.env.HARNESS_MOCK_MODE?.toLowerCase() === "true";
 
   return {
     apiBaseUrl,
@@ -535,10 +531,16 @@ export function formatApiError(
   if (typeof value === "object") {
     const record = value as Record<string, unknown>;
 
+    const missing = Array.isArray(record.missing_fields)
+      ? record.missing_fields.filter((field) => typeof field === "string")
+      : [];
+
     for (const key of ["message", "error", "detail", "title"]) {
       const nested = record[key];
       if (typeof nested === "string" && nested.trim()) {
-        return nested.trim();
+        return missing.length
+          ? `${nested.trim()} Missing: ${missing.join(", ")}.`
+          : nested.trim();
       }
       if (nested && typeof nested === "object") {
         const nestedMessage = formatApiError(nested, "");

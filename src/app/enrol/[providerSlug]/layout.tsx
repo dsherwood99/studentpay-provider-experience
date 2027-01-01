@@ -1,6 +1,10 @@
 import { ProviderNativeFooter } from "@/components/nz-enrolment/ProviderNativeFooter";
 import { NzReviewBanner } from "@/components/nz-enrolment/ReviewBanner";
-import { isNzEnrolmentProductAvailable } from "@/lib/nz-enrolment/environment";
+import {
+  ACADEMY_NZ_DEMO_TENANT,
+  isAcademyHostedNzCheckout,
+  isNzEnrolmentProductAvailable,
+} from "@/lib/nz-enrolment/environment";
 import { isNzHostedReviewMode } from "@/lib/nz-enrolment/review-mode";
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata } from "next";
@@ -17,12 +21,18 @@ export async function generateMetadata({
   params,
 }: LayoutProps): Promise<Metadata> {
   const { providerSlug } = await params;
+  if (isAcademyHostedNzCheckout(providerSlug)) {
+    return { robots: { index: false, follow: false } };
+  }
   if (!isNzEnrolmentProductAvailable()) {
     return {};
   }
   const tenant = getNzTenantBySlug(providerSlug);
   if (!tenant) {
     return {};
+  }
+  if (tenant.slug === ACADEMY_NZ_DEMO_TENANT) {
+    return { robots: { index: false, follow: false } };
   }
   const favicon = tenantFaviconPath(toPublicTenant(tenant));
   if (!favicon) {
@@ -72,6 +82,12 @@ export default async function NzEnrolProviderLayout({
         style={tenantCssVars(publicTenant) as CSSProperties}
       >
       {reviewBanner}
+      {tenant.slug === ACADEMY_NZ_DEMO_TENANT ? (
+        <aside className="page-shell" aria-label="Production demo notice">
+          StudentPay NZ production demo. Do not complete enrolment, set up a
+          mandate, or make a payment unless instructed.
+        </aside>
+      ) : null}
       <div className={styles.main}>{children}</div>
       <ProviderNativeFooter tenant={publicTenant} />
     </div>

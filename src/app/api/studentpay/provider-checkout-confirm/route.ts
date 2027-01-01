@@ -1,3 +1,4 @@
+import { ACADEMYAU_AGREEMENT_VERSION } from "@/lib/au-enrolment/agreement";
 import { reviewModeMutationResponse } from "@/lib/nz-enrolment/review-mode";
 import {
   formatApiError,
@@ -26,6 +27,12 @@ type ConfirmationRequest = {
     payment_plan_accepted?: boolean;
     information_confirmed?: boolean;
     privacy_consent_accepted?: boolean;
+    provider_student_agreement_accepted?: boolean;
+  };
+  agreements?: {
+    provider_student?: {
+      version?: string;
+    };
   };
   confirmed_at?: string;
 };
@@ -64,11 +71,6 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-
-    console.log(
-      "Provider Experience confirmation payload:",
-      JSON.stringify(payload, null, 2),
-    );
 
     const providerCode = payload.provider?.provider_code || "";
 
@@ -157,6 +159,9 @@ export async function POST(request: Request) {
       );
     }
 
+    const academyAgreement =
+      config.providerCode === "ACADEMYAU" &&
+      payload.declarations?.provider_student_agreement_accepted === true;
     const upstreamPayload = {
       ...payload,
       provider: {
@@ -166,12 +171,16 @@ export async function POST(request: Request) {
         provider_code: config.providerCode,
         provider_order_id: payload.provider?.provider_order_id,
       },
+      ...(academyAgreement
+        ? {
+            agreements: {
+              provider_student: {
+                version: ACADEMYAU_AGREEMENT_VERSION,
+              },
+            },
+          }
+        : {}),
     };
-
-    console.log(
-      "Provider Experience confirmation upstream:",
-      config.confirmUrl,
-    );
 
     const incomingUserAgent = request.headers.get("user-agent") || "";
     // Prefer Vercel’s trusted client IP. Do not copy client-supplied
@@ -212,11 +221,6 @@ export async function POST(request: Request) {
       };
     }
 
-    console.log(
-      "Provider Experience confirmation response:",
-      JSON.stringify(upstreamJson, null, 2),
-    );
-
     if (!upstreamResponse.ok || upstreamJson.success === false) {
       return Response.json(
         {
@@ -227,7 +231,7 @@ export async function POST(request: Request) {
           ),
           confirm_url: config.confirmUrl,
           upstream_status: upstreamResponse.status,
-          upstream: upstreamJson,
+          missing_fields: upstreamJson.missing_fields,
         },
         { status: upstreamResponse.status || 502 },
       );

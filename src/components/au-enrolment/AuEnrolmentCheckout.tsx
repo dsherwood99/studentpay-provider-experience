@@ -15,10 +15,7 @@ import {
   ACADEMYAU_AGREEMENT_HTML,
   ACADEMYAU_AGREEMENT_VERSION,
 } from "@/lib/au-enrolment/agreement";
-import {
-  academyAuEnrolmentBlockers,
-  academyAuEnrolmentReady,
-} from "@/lib/au-enrolment/readiness";
+import { academyAuEnrolmentReady } from "@/lib/au-enrolment/readiness";
 import type { Provider } from "@/types/provider";
 
 type AuEnrolmentCheckoutProps = {
@@ -73,7 +70,7 @@ export function AuEnrolmentCheckout({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!academyAuEnrolmentReady()) {
-      setMessage("This Academy Australia enrolment is held and cannot be submitted.");
+      setMessage("This demonstration does not create an enrolment.");
       setConfirmation(null);
       setRecovery(null);
       return;
@@ -132,7 +129,7 @@ export function AuEnrolmentCheckout({
             <span>/</span>
             <span>Enrol</span>
           </div>
-          <p className="aa-script aa-script--on-coral">Submission held</p>
+          <p className="aa-script aa-script--on-coral">Australian plan</p>
           <h1>Enrol in {course.title}</h1>
           <p>
             {provider.name} checkout for {course.code}. The plan is{" "}
@@ -181,7 +178,7 @@ export function AuEnrolmentCheckout({
               <p>
                 Version {ACADEMYAU_AGREEMENT_VERSION}. Document hash{" "}
                 {ACADEMYAU_AGREEMENT_HASH}. This is the approved agreement.
-                Acceptance stays off until Academy enrolment is activated.
+                This demonstration does not accept it.
               </p>
               <div
                 className="au-plan-agreement"
@@ -209,21 +206,12 @@ export function AuEnrolmentCheckout({
                 The payer is the student named above. Bank details are
                 tokenised by the existing Pinch Capture.js journey. This page
                 does not collect raw bank details, and it does not create a
-                payer, source, mandate, or payment while Academy enrolment is
-                held.
+                payer, source, mandate, or payment.
               </p>
             </article>
 
             <article className="simple-course-card">
-              <h2>Why submission stays off</h2>
-              <ul className="au-plan-pending">
-                {academyAuEnrolmentBlockers.map((blocker) => (
-                  <li key={blocker.code}>
-                    <span>{blocker.summary}</span>
-                    <strong>Held</strong>
-                  </li>
-                ))}
-              </ul>
+              <h2>This demonstration does not create an enrolment</h2>
               {submitting ? <p role="status">Submitting enrolment.</p> : null}
               {confirmation ? (
                 <p role="status">Confirmation {confirmation}.</p>
@@ -237,7 +225,7 @@ export function AuEnrolmentCheckout({
                 className="button button--primary au-plan-disabled"
                 disabled={!ready || submitting}
               >
-                Enrolment checkout is not available
+                Does not create an enrolment
               </button>
               <p className="au-plan-summary__note">
                 This control cannot create a mandate or a payment plan.

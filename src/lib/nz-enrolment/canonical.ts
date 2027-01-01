@@ -19,8 +19,8 @@ export type CanonicalCreatePayload = {
     provider_name: string;
     success_url: string;
     cancel_url: string;
-    enrolment_channel: "website";
-    source: "Website";
+    enrolment_channel?: "website";
+    source?: "Website";
   };
   checkout?: {
     source_url: string;
@@ -69,8 +69,8 @@ export type CanonicalPayInFullCreatePayload = {
     provider_name: string;
     success_url: string;
     cancel_url: string;
-    enrolment_channel: "website";
-    source: "Website";
+    enrolment_channel?: "website";
+    source?: "Website";
   };
   checkout?: {
     source_url: string;

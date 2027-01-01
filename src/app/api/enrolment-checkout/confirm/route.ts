@@ -18,6 +18,7 @@ import {
 } from "@/lib/nz-enrolment/request-context";
 import { reviewModeMutationResponse } from "@/lib/nz-enrolment/review-mode";
 import { sameOriginOrConfigured } from "@/lib/nz-enrolment/validation";
+import { assertAcademyNzApiDemoAdmission } from "@/lib/nz-api-demo/access-session";
 
 export const runtime = "nodejs";
 
@@ -60,6 +61,13 @@ export async function POST(request: Request) {
   }
 
   const payInFull = isPayInFullOption(session.paymentOption || session.plan?.paymentOption);
+  const admission = await assertAcademyNzApiDemoAdmission(
+    session.providerSlug,
+    session.courseSlug,
+  );
+  if (admission) {
+    return admission;
+  }
 
   const catalogueStarted = Date.now();
   const resolved = await resolveConfirmCourseContext(session.providerSlug, session.courseSlug);

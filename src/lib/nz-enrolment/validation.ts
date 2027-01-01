@@ -50,6 +50,14 @@ export function approvedCheckoutSourceUrl(value: string | undefined | null): str
   return `https://${host}${parsed.pathname.replace(/\/$/, "")}`;
 }
 
+/**
+ * Bela NZ keeps mobile optional. Academy, OLI, and the other hosted NZ
+ * tenants require a valid mobile before bank authorisation can start.
+ */
+export function nzCheckoutRequiresMobile(tenantSlug: string): boolean {
+  return tenantSlug.trim().toLowerCase() !== "bela-nz";
+}
+
 export function validateStudentDetails(
   student: Partial<NzStudentDetails>,
   options: { requireMobile?: boolean } = {},

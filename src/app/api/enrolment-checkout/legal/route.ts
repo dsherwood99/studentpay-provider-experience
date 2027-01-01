@@ -10,6 +10,7 @@ import {
   resolveAuthoritativeCourseContext,
   resolveTenantContext,
 } from "@/lib/nz-enrolment/request-context";
+import { assertAcademyNzApiDemoAdmission } from "@/lib/nz-api-demo/access-session";
 
 export const runtime = "nodejs";
 
@@ -58,6 +59,10 @@ export async function GET(request: Request) {
     if (!providerSlug || !courseSlug) {
       return plain(404, "The student agreement could not be found.");
     }
+    const admission = await assertAcademyNzApiDemoAdmission(providerSlug, courseSlug);
+    if (admission) {
+      return admission;
+    }
     const agreementCourse = await resolveAuthoritativeCourseContext(providerSlug, courseSlug);
     if (agreementCourse.error || !agreementCourse.tenant || !agreementCourse.course) {
       return agreementCourse.error || jsonError(404, "PROVIDER_NOT_FOUND");
@@ -100,6 +105,15 @@ export async function GET(request: Request) {
     if (tenantResult.error || !tenantResult.tenant) {
       return tenantResult.error || jsonError(404, "PROVIDER_NOT_FOUND");
     }
+    if (session?.courseSlug) {
+      const admission = await assertAcademyNzApiDemoAdmission(
+        providerSlug,
+        session.courseSlug,
+      );
+      if (admission) {
+        return admission;
+      }
+    }
     const debitBase = requireNzApiBaseUrl();
     if ("error" in debitBase) {
       return debitBase.error;
@@ -130,6 +144,14 @@ export async function GET(request: Request) {
 
   if (!session?.checkoutToken) {
     return plain(409, "The payment plan agreement is available after your plan is created.");
+  }
+
+  const admission = await assertAcademyNzApiDemoAdmission(
+    session.providerSlug,
+    session.courseSlug,
+  );
+  if (admission) {
+    return admission;
   }
 
   const resolved = await resolveAuthoritativeCourseContext(session.providerSlug, session.courseSlug);

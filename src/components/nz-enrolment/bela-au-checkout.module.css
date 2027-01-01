@@ -1,8 +1,40 @@
 .page {
-  background: #faf7f4;
-  color: #503231;
-  font-family: var(--font-nz-body), "DM Sans", Arial, sans-serif;
+  --checkout-background: #faf7f4;
+  --checkout-ink: #503231;
+  --checkout-muted: #7a635f;
+  --checkout-action: #503231;
+  --checkout-accent: #503231;
+  --checkout-body-font: var(--font-nz-body), "DM Sans", Arial, sans-serif;
+  --checkout-heading-font: var(--font-nz-heading), Montserrat, sans-serif;
+
+  background: var(--checkout-background);
+  color: var(--checkout-ink);
+  font-family: var(--checkout-body-font);
   min-height: 100vh;
+}
+
+.page[data-provider="academy-australia-nz"] {
+  --checkout-background: var(--nz-bg, var(--colour-white));
+  --checkout-ink: var(--nz-text, var(--colour-charcoal-700));
+  --checkout-muted: var(--nz-muted, var(--colour-grey-500));
+  --checkout-action: var(--nz-cta, #b82e40);
+  --checkout-accent: var(--nz-primary, var(--colour-coral-500));
+  --checkout-body-font: var(--nz-font, var(--font-academy-sans), "Segoe UI", sans-serif);
+  --checkout-heading-font: var(--nz-heading-font, var(--checkout-body-font));
+}
+
+.page[data-provider="academy-australia-nz"] .steps a {
+  color: var(--checkout-action);
+  font-weight: 600;
+}
+
+.page[data-provider="academy-australia-nz"] :is(.card h2, .summary h1, .price) {
+  color: var(--nz-heading, var(--colour-charcoal-900));
+  font-weight: 700;
+}
+
+.page[data-provider="academy-australia-nz"] .summary {
+  border-top: 3px solid var(--checkout-accent);
 }
 
 .header {
@@ -32,7 +64,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #7a635f;
+  color: var(--checkout-muted);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -66,7 +98,7 @@
 }
 
 .steps a {
-  color: #503231;
+  color: var(--checkout-ink);
   font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -82,7 +114,7 @@
 .card h2,
 .summary h1 {
   margin: 0 0 12px;
-  font-family: var(--font-nz-heading), Montserrat, sans-serif;
+  font-family: var(--checkout-heading-font);
   font-weight: 500;
   font-size: 1.15rem;
   letter-spacing: 0;
@@ -114,12 +146,12 @@
   border-radius: 6px;
   padding: 0 12px;
   background: #ffffff;
-  color: #503231;
+  color: var(--checkout-ink);
   font: inherit;
 }
 
 .field input[readonly] {
-  background: #faf7f4;
+  background: var(--checkout-background);
 }
 
 .paymentGrid {
@@ -145,7 +177,7 @@
 
 .selectedDate span {
   display: block;
-  color: #7a635f;
+  color: var(--checkout-muted);
   font-size: 12px;
   line-height: 16px;
   font-weight: 400;
@@ -161,7 +193,7 @@
 
 .dateHelp {
   margin: 6px 0 0;
-  color: #7a635f;
+  color: var(--checkout-muted);
   font-size: 12px;
   line-height: 16px;
 }
@@ -173,7 +205,7 @@
 .offer,
 .exclusion {
   margin: 0 0 10px;
-  color: #7a635f;
+  color: var(--checkout-muted);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -192,7 +224,7 @@
   padding: 8px 10px;
   border: 1px solid #e6e6e6;
   border-radius: 8px;
-  color: #503231;
+  color: var(--checkout-ink);
   text-decoration: none;
   font-size: 14px;
 }
@@ -201,13 +233,13 @@
   margin-top: 12px;
   padding: 12px;
   border-radius: 10px;
-  background: color-mix(in srgb, #503231 8%, #ffffff);
+  background: color-mix(in srgb, var(--checkout-accent) 8%, #ffffff);
 }
 
 .consentLead {
   margin: 0 0 8px;
   font-size: 13px;
-  color: #7a635f;
+  color: var(--checkout-muted);
 }
 
 .consent label {
@@ -235,7 +267,7 @@
   border: 0;
   border-radius: 6px;
   padding: 0 20px;
-  background: #503231;
+  background: var(--checkout-action);
   color: #ffffff;
   font: inherit;
   font-weight: 600;
@@ -301,13 +333,13 @@
 
 .priceLabel {
   margin: 8px 0 0;
-  color: #7a635f;
+  color: var(--checkout-muted);
   font-size: 13px;
 }
 
 .price {
   margin: 0 0 12px;
-  font-family: var(--font-nz-heading), Montserrat, sans-serif;
+  font-family: var(--checkout-heading-font);
   font-size: 1.75rem;
   font-weight: 500;
 }
@@ -325,7 +357,7 @@
 }
 
 .summary dt {
-  color: #7a635f;
+  color: var(--checkout-muted);
   white-space: nowrap;
 }
 
@@ -349,7 +381,7 @@
 .calendarNavButton {
   border: 0;
   background: transparent;
-  color: #503231;
+  color: var(--checkout-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
   font: inherit;
@@ -393,7 +425,7 @@
 
 .calendarWeekdays span {
   text-align: center;
-  color: #7a635f;
+  color: var(--checkout-muted);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
@@ -421,20 +453,20 @@
 .calendarDayQuiet {
   border: 1px solid transparent;
   background: transparent;
-  color: #7a635f;
+  color: var(--checkout-muted);
 }
 
 .calendarDay {
-  color: #503231;
-  background: color-mix(in srgb, #503231 24%, #ffffff);
-  border-color: #503231;
+  color: var(--checkout-ink);
+  background: color-mix(in srgb, var(--checkout-accent) 24%, #ffffff);
+  border-color: var(--checkout-action);
   cursor: pointer;
 }
 
 .calendarDaySelected {
   color: #ffffff;
-  background: #503231;
-  border-color: #503231;
+  background: var(--checkout-action);
+  border-color: var(--checkout-action);
   box-shadow: inset 0 0 0 2px #ffffff;
   cursor: pointer;
 }
@@ -477,7 +509,7 @@
   border: 1px solid #e6e6e6;
   border-radius: 6px;
   background: #ffffff;
-  color: #503231;
+  color: var(--checkout-ink);
   font: inherit;
   padding: 0 14px;
   cursor: pointer;
