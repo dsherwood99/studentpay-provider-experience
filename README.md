@@ -1,7 +1,8 @@
-# Academy Australia Provider Experience
+# StudentPay Provider Experience
 
-Academy Australia course discovery and enrolment experience, built with Next.js
-and powered by StudentPay for flexible payment plans.
+Hosted course discovery and enrolment for StudentPay providers, including
+Academy Australia, Bela, and New Zealand enrolment checkout. Built with Next.js
+and powered by StudentPay payment plans.
 
 ## Getting started
 
